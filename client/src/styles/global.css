@@ -630,6 +630,29 @@ kbd.lg {
   color: var(--negative);
 }
 
+.caps-note {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.caps-note span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--warning);
+  font-weight: 500;
+}
+
 /* Keyboard */
 .keyboard {
   --u: 44px;

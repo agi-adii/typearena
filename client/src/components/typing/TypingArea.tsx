@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GhostPoint, KeystrokeEvent } from '@typearena/shared';
+import { ArrowBigUpDash } from 'lucide-react';
+import { useCapsLock } from '../../hooks/useCapsLock';
 import { useSound } from '../../hooks/useSound';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -34,6 +36,7 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
   const textSize = isCodeMode ? Math.max(16, fontSize - 8) : fontSize;
   const linePx = Math.round(textSize * 1.75);
   const { playKeypress } = useSound();
+  const capsLock = useCapsLock();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
@@ -317,6 +320,15 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
           Pasting is turned off, type it out
         </div>
       )}
+
+      <div className="caps-note" role="status">
+        {capsLock && !disabled && (
+          <span>
+            <ArrowBigUpDash size={18} strokeWidth={1.5} aria-hidden />
+            Caps Lock is on
+          </span>
+        )}
+      </div>
 
       {!focused && !disabled && <div className="typing-note"><span>Click here or press any key to type</span></div>}
 
