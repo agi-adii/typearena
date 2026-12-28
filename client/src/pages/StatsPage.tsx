@@ -193,12 +193,14 @@ export const StatsPage: React.FC = () => {
                     <td className="right">{Math.round(r.consistency)}%</td>
                     <td className="right">+{r.xpEarned}</td>
                     <td className="right">
-                      {r.verified ? (
-                        <button className="btn btn-quiet btn-sm" onClick={() => setSelectedCert(r)}>
-                          Certificate
-                        </button>
-                      ) : (
+                      {!r.verified ? (
                         <span className="negative">Not counted</span>
+                      ) : (
+                        r.wpm > 0 && (
+                          <button className="btn btn-quiet btn-sm" onClick={() => setSelectedCert(r)}>
+                            Certificate
+                          </button>
+                        )
                       )}
                     </td>
                   </tr>

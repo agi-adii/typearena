@@ -41,6 +41,9 @@ export const ResultsSummary: React.FC<ResultsSummaryProps> = ({
   const [certOpen, setCertOpen] = useState(false);
   const [testedAt] = useState(() => new Date().toISOString());
 
+  // The server does not register runs without a speed, so their certificates could not be checked
+  const canCertify = verified && metrics.wpm > 0;
+
   const figures = [
     { label: 'Test', value: modeLabel },
     { label: 'Raw speed', value: `${Math.round(metrics.rawWpm)} wpm` },
@@ -130,8 +133,14 @@ export const ResultsSummary: React.FC<ResultsSummaryProps> = ({
         </p>
       )}
 
+      {verified && !canCertify && (
+        <p className="soft">
+          There is no certificate for a result of 0 words per minute. Type the words shown to earn one
+        </p>
+      )}
+
       <div className="row">
-        {verified && (
+        {canCertify && (
           <button className="btn btn-primary" onClick={() => setCertOpen(true)}>
             <Award /> Get certificate
           </button>

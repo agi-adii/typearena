@@ -797,7 +797,8 @@ export const MultiplayerPage: React.FC = () => {
                               Not counted
                             </span>
                           ) : (
-                            r.playerId === playerId && (
+                            r.playerId === playerId &&
+                            r.wpm > 0 && (
                               <button
                                 className="btn btn-quiet btn-sm"
                                 onClick={() =>
