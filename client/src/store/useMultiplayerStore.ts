@@ -13,11 +13,16 @@ import type {
   Difficulty,
 } from '@typearena/shared';
 import { useSettingsStore } from './useSettingsStore';
+import { api, isHostedServer } from '../lib/api';
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
+/** Goes up with every connect or disconnect, so an older connect still waiting can tell it was replaced */
+let connectAttempt = 0;
+
 interface MultiplayerStore {
   socket: TypedSocket | null;
+  connecting: boolean;
   connected: boolean;
   registered: boolean;
   playerId: string | null;
@@ -63,6 +68,7 @@ interface MultiplayerStore {
 
 export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   socket: null,
+  connecting: false,
   connected: false,
   registered: false,
   playerId: null,
@@ -89,6 +95,21 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
       existing.disconnect();
     }
 
+    const attempt = ++connectAttempt;
+    set({ connecting: true, error: null });
+    if (isHostedServer(serverUrl)) {
+      try {
+        // Wakes the server if it is asleep
+        await api.health(serverUrl);
+      } catch (err) {
+        if (attempt === connectAttempt) {
+          set({ connecting: false, error: `Cannot connect to ${serverUrl}: ${(err as Error).message}` });
+        }
+        return false;
+      }
+      if (attempt !== connectAttempt) return false;
+    }
+
     return new Promise<boolean>((resolve) => {
       const sock: TypedSocket = io(serverUrl || 'http://localhost:4000', {
         transports: ['websocket', 'polling'],
@@ -107,6 +128,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
           (res) => {
             if (res.ok && res.playerId) {
               set({
+                connecting: false,
                 connected: true,
                 registered: true,
                 playerId: res.playerId,
@@ -121,6 +143,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
               }
             } else {
               set({
+                connecting: false,
                 registered: false,
                 error: res.error || 'Could not register nickname on server.',
               });
@@ -144,6 +167,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
 
       sock.on('connect_error', (err) => {
         set({
+          connecting: false,
           connected: false,
           error: `Cannot connect to ${serverUrl}: ${err.message}`,
         });
@@ -243,8 +267,10 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   disconnect: () => {
     const s = get().socket;
     if (s) s.disconnect();
+    connectAttempt++;
     set({
       socket: null,
+      connecting: false,
       connected: false,
       registered: false,
       room: null,

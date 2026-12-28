@@ -61,7 +61,10 @@ $env:VITE_SERVER_URL='https://YOUR-RAILWAY-ADDRESS'; npm run dist:win
 
 ## Good to know
 
-- On Railway's free plan the server sleeps when idle, so the first visitor may wait a moment.
+- Railway starts you on a 30-day trial. When it ends the server stops: choose **Free** on Railway's Plans
+  page and redeploy. The Free plan costs nothing and includes $5 of usage a month.
+- On Railway's Free plan the server sleeps when idle. The website keeps retrying for about 15 seconds
+  while it wakes, so the first visitor may wait a moment.
 - Updating the race server restarts it, which ends any race in progress.
 - Run only one copy of the race server. Rooms live in its memory, so two copies would split players.
 - The leaderboard day and the daily passage follow Indian time. Change `TZ` in the `Dockerfile` or set

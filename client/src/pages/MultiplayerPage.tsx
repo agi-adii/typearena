@@ -30,6 +30,7 @@ export const MultiplayerPage: React.FC = () => {
   const { playCountdownTick } = useSound();
 
   const {
+    connecting,
     connected,
     registered,
     playerId,
@@ -246,8 +247,12 @@ export const MultiplayerPage: React.FC = () => {
           </div>
           {nickname && (
             <div className="row soft">
-              {connected && registered ? `Connected as ${nickname}` : 'Not connected'}
-              {!connected && (
+              {connected && registered
+                ? `Connected as ${nickname}`
+                : connecting
+                  ? 'Connecting, this can take a few seconds'
+                  : 'Not connected'}
+              {!connected && !connecting && (
                 <button className="btn btn-sm" onClick={() => connect()}>
                   Reconnect
                 </button>
@@ -279,10 +284,10 @@ export const MultiplayerPage: React.FC = () => {
               onChange={(e) => setNickDraft(e.target.value)}
               placeholder="Nickname"
               maxLength={20}
-              onKeyDown={(e) => e.key === 'Enter' && handleConnectWithNick()}
+              onKeyDown={(e) => e.key === 'Enter' && !connecting && handleConnectWithNick()}
             />
-            <button className="btn btn-primary" onClick={handleConnectWithNick}>
-              Connect
+            <button className="btn btn-primary" onClick={handleConnectWithNick} disabled={connecting}>
+              {connecting ? 'Connecting' : 'Connect'}
             </button>
           </div>
         </div>

@@ -38,9 +38,39 @@ function playerHeader(): Record<string, string> {
   return { 'X-Player-Token': useSettingsStore.getState().playerToken };
 }
 
+/** True for a server on the internet, as opposed to one on this computer or the local network. */
+export function isHostedServer(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname.includes('.') && /[a-z]$/i.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
+const WAKE_DELAYS_MS = [1000, 2000, 3000, 4000, 5000];
+
+/**
+ * A free hosted server sleeps when nobody uses it, and the host answers the first requests with a
+ * gateway error while it starts. Without CORS headers the browser reports that as a network error.
+ */
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  const delays = isHostedServer(url) ? WAKE_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= delays.length;
+    try {
+      const res = await fetch(url, init);
+      if (last || ![502, 503, 504].includes(res.status)) return res;
+    } catch (err) {
+      if (last || !navigator.onLine) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${getBaseUrl()}${path}`;
-  const res = await fetch(url, {
+  const res = await request(url, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -57,7 +87,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   async health(customUrl?: string): Promise<{ ok: boolean; lanIps?: string[]; publicUrl?: string; port?: number; playersOnline?: number }> {
     const base = (customUrl ?? getBaseUrl()).replace(/\/+$/, '');
-    const res = await fetch(`${base}/api/health`);
+    const res = await request(`${base}/api/health`);
     if (!res.ok) throw new Error(`Server responded ${res.status}`);
     return res.json();
   },
