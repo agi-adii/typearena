@@ -1,0 +1,24 @@
+{
+  "name": "typearena",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeArena — Desktop typing test app with real-time multiplayer",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@typearena/shared",
+    "build:server": "npm run build --workspace=@typearena/server",
+    "build:client": "npm run build --workspace=@typearena/client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "dev:server": "npm run dev --workspace=@typearena/server",
+    "dev:client": "npm run dev --workspace=@typearena/client",
+    "dev:electron": "npm run dev:electron --workspace=@typearena/client",
+    "server": "npm run start --workspace=@typearena/server",
+    "test": "npm run test --workspace=@typearena/shared && npm run test --workspace=@typearena/server",
+    "typecheck": "npm run typecheck --workspace=@typearena/shared && npm run typecheck --workspace=@typearena/server && npm run typecheck --workspace=@typearena/client",
+    "dist:win": "npm run build:shared && npm run dist:win --workspace=@typearena/client"
+  }
+}

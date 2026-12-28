@@ -1,0 +1,48 @@
+export const EASY_WORDS = [
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had',
+  'her', 'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his',
+  'how', 'man', 'new', 'now', 'old', 'see', 'two', 'way', 'who', 'boy',
+  'did', 'its', 'let', 'put', 'say', 'she', 'too', 'use', 'time', 'work',
+  'life', 'good', 'make', 'year', 'back', 'only', 'come', 'over', 'also', 'well',
+  'even', 'want', 'give', 'most', 'find', 'here', 'many', 'more', 'look', 'take',
+  'know', 'just', 'like', 'long', 'need', 'home', 'hand', 'high', 'keep', 'last',
+  'left', 'line', 'move', 'much', 'name', 'near', 'next', 'open', 'part', 'play',
+  'read', 'real', 'room', 'same', 'seem', 'show', 'side', 'some', 'soon', 'such',
+  'sure', 'talk', 'tell', 'than', 'that', 'them', 'then', 'they', 'this', 'turn',
+  'very', 'walk', 'week', 'went', 'were', 'what', 'when', 'will', 'with', 'word',
+  'blue', 'fast', 'tree', 'star', 'rain', 'wind', 'book', 'desk', 'code', 'lamp',
+  'road', 'lake', 'song', 'bird', 'cool', 'warm', 'soft', 'dark', 'gold', 'mint',
+];
+
+export const MEDIUM_WORDS = [
+  'mountain', 'journey', 'balance', 'capture', 'digital', 'explore', 'freedom', 'gravity',
+  'harmony', 'imagine', 'kitchen', 'lantern', 'morning', 'network', 'opinion', 'pattern',
+  'quality', 'rainbow', 'science', 'thunder', 'uniform', 'venture', 'weather', 'blanket',
+  'chapter', 'diamond', 'element', 'factory', 'gallery', 'horizon', 'instant', 'journal',
+  'kingdom', 'library', 'machine', 'natural', 'orchard', 'package', 'quarter', 'reflect',
+  'service', 'teacher', 'upgrade', 'village', 'whisper', 'achieve', 'brother', 'central',
+  'deliver', 'evening', 'fortune', 'general', 'history', 'improve', 'justice', 'leading',
+  'measure', 'nothing', 'outside', 'perfect', 'quickly', 'require', 'station', 'thought',
+  'usually', 'victory', 'welcome', 'airport', 'builder', 'climate', 'display', 'emotion',
+  'feature', 'growing', 'healthy', 'include', 'kinetic', 'logical', 'message', 'notable',
+  'organic', 'present', 'reading', 'segment', 'tactile', 'utility', 'vibrant', 'written',
+  'academy', 'benefit', 'compass', 'develop', 'express', 'forward', 'genuine', 'helpful',
+  'inspire', 'layered', 'monitor', 'nucleus', 'observe', 'primary', 'resolve', 'surface',
+  'transit', 'unified', 'version', 'working', 'analyze', 'clarify', 'dynamic', 'execute',
+];
+
+export const HARD_WORDS = [
+  'algorithm', 'architecture', 'asynchronous', 'benchmark', 'calibration', 'chronicle',
+  'complexity', 'configuration', 'cryptography', 'deterministic', 'equilibrium', 'extraordinary',
+  'fluctuation', 'fluorescent', 'fundamental', 'hierarchical', 'hypothesis', 'idiosyncratic',
+  'implementation', 'infrastructure', 'interpolation', 'juxtaposition', 'kaleidoscope', 'labyrinthine',
+  'magnificent', 'metamorphosis', 'millisecond', 'nomenclature', 'observability', 'optimization',
+  'orchestration', 'paradigm', 'parallelism', 'perpendicular', 'phenomenon', 'philosophical',
+  'polymorphism', 'prerequisite', 'probability', 'programming', 'psychological', 'quintessential',
+  'reconnaissance', 'redundancy', 'rehabilitation', 'representative', 'resilience', 'revolutionary',
+  'simultaneous', 'sophisticated', 'specification', 'spontaneous', 'standardize', 'superficial',
+  'sustainability', 'symmetrical', 'synchronization', 'technological', 'temperature', 'thermodynamics',
+  'transformation', 'transparency', 'ubiquitous', 'unprecedented', 'verification', 'visualization',
+  'vulnerability', 'wavelength', 'xylophone', 'zephyr', 'bureaucracy', 'conscientious',
+  'entrepreneur', 'fluorescent', 'idiosyncrasy', 'maintenance', 'mischievous', 'questionnaire',
+];

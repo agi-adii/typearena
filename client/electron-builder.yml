@@ -1,0 +1,28 @@
+appId: com.typearena.desktop
+productName: TypeArena
+copyright: Copyright © 2026 TypeArena
+electronVersion: "34.5.8"
+npmRebuild: false
+afterPack: build/set-exe-icon.cjs
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: TypeArena-Setup-${version}.${ext}
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TypeArena
+  deleteAppDataOnUninstall: false
