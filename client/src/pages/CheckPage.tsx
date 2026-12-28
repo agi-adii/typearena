@@ -101,9 +101,7 @@ export const CheckPage: React.FC = () => {
               <CertificateArt
                 name={cert.name}
                 wpm={cert.wpm}
-                rawWpm={cert.rawWpm}
                 accuracy={cert.accuracy}
-                durationMs={cert.durationMs}
                 testedAt={cert.testedAt}
                 code={cert.code}
                 verifyUrl={verifyUrl(shareBase, cert.code)}

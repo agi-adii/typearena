@@ -61,9 +61,7 @@ export const CertificatePage: React.FC = () => {
           <CertificateSheet
             nickname={result.nickname || nickname}
             wpm={result.wpm}
-            rawWpm={result.rawWpm}
             accuracy={result.accuracy}
-            durationMs={result.durationMs}
             testedAt={result.createdAt}
             certificateCode={result.certificateCode || ''}
           />

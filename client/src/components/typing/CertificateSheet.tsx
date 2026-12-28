@@ -8,9 +8,7 @@ import { useSettingsStore } from '../../store/useSettingsStore';
 export interface CertificateData {
   nickname: string;
   wpm: number;
-  rawWpm: number;
   accuracy: number;
-  durationMs: number;
   testedAt: string;
   /** Code stored with the local result, used to find the one the server issued */
   certificateCode: string;
@@ -20,9 +18,7 @@ export interface CertificateData {
 export const CertificateSheet: React.FC<CertificateData> = ({
   nickname,
   wpm,
-  rawWpm,
   accuracy,
-  durationMs,
   testedAt,
   certificateCode,
 }) => {
@@ -118,9 +114,7 @@ export const CertificateSheet: React.FC<CertificateData> = ({
         ref={sheetRef}
         name={cleanName}
         wpm={wpm}
-        rawWpm={rawWpm}
         accuracy={accuracy}
-        durationMs={durationMs}
         testedAt={testedAt}
         code={issuedCode ?? null}
         verifyUrl={verifyUrl(shareBase, issuedCode)}

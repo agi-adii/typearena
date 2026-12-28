@@ -238,9 +238,7 @@ export const StatsPage: React.FC = () => {
           onClose={() => setSelectedCert(null)}
           nickname={selectedCert.nickname || nickname || 'Guest'}
           wpm={selectedCert.wpm}
-          rawWpm={selectedCert.rawWpm}
           accuracy={selectedCert.accuracy}
-          durationMs={selectedCert.durationMs}
           testedAt={selectedCert.createdAt}
           certificateCode={selectedCert.certificateCode || 'TA-VERIFIED'}
         />

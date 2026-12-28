@@ -151,9 +151,7 @@ export const ResultsSummary: React.FC<ResultsSummaryProps> = ({
         onClose={() => setCertOpen(false)}
         nickname={nickname}
         wpm={metrics.wpm}
-        rawWpm={metrics.rawWpm}
         accuracy={metrics.accuracy}
-        durationMs={metrics.elapsedMs}
         testedAt={testedAt}
         certificateCode={certificateCode}
       />

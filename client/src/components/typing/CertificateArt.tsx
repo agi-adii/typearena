@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import qrcode from 'qrcode-generator';
-import { Clock, Gauge, Keyboard, Target } from 'lucide-react';
+import { Gauge, Target } from 'lucide-react';
 import { TA_PATH } from '../Logo';
 import latin from '@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2?inline';
 import latinExt from '@fontsource-variable/montserrat/files/montserrat-latin-ext-wght-normal.woff2?inline';
@@ -9,9 +9,7 @@ interface CertificateArtProps {
   ref?: React.Ref<SVGSVGElement>;
   name: string;
   wpm: number;
-  rawWpm: number;
   accuracy: number;
-  durationMs: number;
   testedAt: string;
   /** Issued by the server; null while the test is not registered */
   code: string | null;
@@ -32,8 +30,8 @@ const INK = '#0d0c14';
 const SOFT = '#3b3650';
 const PURPLE = '#4a12b8';
 
-const CARD_WIDTH = 288;
-const CARD_STEP = 315;
+const CARD_WIDTH = 340;
+const CARD_GAP = 32;
 const QR_SIZE = 164;
 
 /** Largest size at which the name still fits its line. Scripts such as Chinese are wider. */
@@ -68,9 +66,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
   ref,
   name,
   wpm,
-  rawWpm,
   accuracy,
-  durationMs,
   testedAt,
   code,
   verifyUrl,
@@ -81,15 +77,12 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
     day: 'numeric',
     year: 'numeric',
   });
-  const seconds = durationMs / 1000;
 
   const cards = [
     { Icon: Gauge, value: `${Math.round(wpm)} WPM`, label: 'Typing Speed' },
     { Icon: Target, value: `${Number(accuracy.toFixed(1))}%`, label: 'Accuracy' },
-    { Icon: Clock, value: `${Number(seconds.toFixed(1))}s`, label: 'Time Taken' },
-    // Raw speed counts every key typed, at five to a word
-    { Icon: Keyboard, value: Math.round((rawWpm * 5 * seconds) / 60), label: 'Total Keystrokes' },
   ];
+  const cardsLeft = (CERTIFICATE_WIDTH + CARD_GAP - cards.length * (CARD_WIDTH + CARD_GAP)) / 2;
 
   return (
     <svg
@@ -202,7 +195,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
 
       {/* Results */}
       {cards.map(({ Icon, value, label }, i) => (
-        <g key={label} transform={`translate(${152 + i * CARD_STEP} 568)`} textAnchor="middle">
+        <g key={label} transform={`translate(${cardsLeft + i * (CARD_WIDTH + CARD_GAP)} 568)`} textAnchor="middle">
           <rect width={CARD_WIDTH} height="152" rx="24" fill="#f7f6fc" stroke="#bdb9cc" strokeWidth="1.5" />
           <Icon x={CARD_WIDTH / 2 - 26} y={12} width={52} height={52} color={PURPLE} strokeWidth={1.75} />
           <text x={CARD_WIDTH / 2} y="102" fontSize="39" fontWeight="700">

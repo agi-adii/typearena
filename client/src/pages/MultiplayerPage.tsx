@@ -81,9 +81,7 @@ export const MultiplayerPage: React.FC = () => {
   // Certificate modal for multiplayer result
   const [certResult, setCertResult] = useState<{
     wpm: number;
-    rawWpm: number;
     accuracy: number;
-    durationMs: number;
     testedAt: string;
     code: string;
   } | null>(null);
@@ -800,9 +798,7 @@ export const MultiplayerPage: React.FC = () => {
                                 onClick={() =>
                                   setCertResult({
                                     wpm: r.wpm,
-                                    rawWpm: r.rawWpm,
                                     accuracy: r.accuracy,
-                                    durationMs: r.finishTimeMs,
                                     testedAt: new Date().toISOString(),
                                     code: r.certificateCode,
                                   })
@@ -829,9 +825,7 @@ export const MultiplayerPage: React.FC = () => {
           onClose={() => setCertResult(null)}
           nickname={nickname || 'Player'}
           wpm={certResult.wpm}
-          rawWpm={certResult.rawWpm}
           accuracy={certResult.accuracy}
-          durationMs={certResult.durationMs}
           testedAt={certResult.testedAt}
           certificateCode={certResult.code}
         />
