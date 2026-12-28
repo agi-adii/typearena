@@ -1,8 +1,9 @@
 import http from 'node:http';
 import os from 'node:os';
-import express from 'express';
+import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import { Server } from 'socket.io';
+import type { z } from 'zod';
 import type {
   ClientToServerEvents,
   ServerToClientEvents,
@@ -12,6 +13,17 @@ import { RoomManager } from './rooms/RoomManager.js';
 import { TournamentManager } from './tournament/TournamentManager.js';
 import { createApiRouter } from './routes/apiRoutes.js';
 import { normalizeCertificateCode } from './certificates.js';
+import { RateLimiter, clientKey } from './limits.js';
+import { messages } from './validation.js';
+
+const MAX_CONNECTIONS_PER_VISITOR = 100;
+
+/** Accepts "typearena.example" as well as "https://typearena.example/". */
+function cleanUrl(url: string | undefined): string | undefined {
+  const trimmed = url?.trim().replace(/\/+$/, '');
+  if (!trimmed) return undefined;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
 export function getLanIpv4Addresses(): string[] {
   const nets = os.networkInterfaces();
@@ -45,11 +57,24 @@ export function createTypeArenaServer(options?: {
   webDir?: string;
   /** Address printed in certificate QR codes; defaults to the local network address. */
   publicUrl?: string;
+  /** Header in which the host's proxy puts the visitor's address; leave unset without a proxy. */
+  clientIpHeader?: string;
 }): TypeArenaServerInstance {
   const dbPath = options?.dbPath ?? 'data/typearena.db';
   const configuredPort = options?.port ?? 4000;
+  const publicUrl = cleanUrl(options?.publicUrl);
+  const ipHeader = options?.clientIpHeader;
+  const registrations = new RateLimiter(120, 60_000);
+  // Racing sends about 10 messages a second
+  const liveMessages = new RateLimiter(400, 10_000);
+  const openConnections = new Map<string, number>();
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' });
+    next();
+  });
   app.use(cors({ origin: '*' }));
   app.use(express.json({ limit: '2mb' }));
 
@@ -69,112 +94,120 @@ export function createTypeArenaServer(options?: {
       roomManager,
       getLanIps: getLanIpv4Addresses,
       port: configuredPort,
-      publicUrl: options?.publicUrl?.trim().replace(/\/+$/, '') || undefined,
+      publicUrl,
+      clientKeyOf: (req) => clientKey(req.headers, req.socket.remoteAddress, ipHeader),
     }),
   );
 
   // Certificate QR codes point here
   app.get('/c/:code', (req, res) => {
     const code = normalizeCertificateCode(req.params.code) ?? 'unknown';
-    res.redirect(`/#/check?code=${code}`);
+    const site = options?.webDir ? '' : (publicUrl ?? '');
+    res.redirect(`${site}/#/check?code=${code}`);
   });
 
   if (options?.webDir) {
     app.use(express.static(options.webDir));
+  } else if (publicUrl) {
+    app.get('/', (_req, res) => res.redirect(publicUrl));
   }
 
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    const status = Number(err?.status) || 500;
+    if (status >= 500) console.error('Request failed:', err);
+    res.status(status).json({
+      error: status >= 500 ? 'Something went wrong. Try again.' : 'That request was not valid.',
+    });
+  };
+  app.use(onError);
+
   io.on('connection', (socket) => {
-    socket.on('player:register', (payload, cb) => {
-      const res = roomManager.registerSocket(
-        socket,
-        payload.token,
-        payload.nickname,
-      );
-      cb(res);
-    });
-
-    socket.on('room:create', (payload, cb) => {
-      cb(roomManager.createRoom(socket, payload?.settings));
-    });
-
-    socket.on('room:join', (payload, cb) => {
-      cb(roomManager.joinRoom(socket, payload.code, payload.asSpectator));
-    });
-
-    socket.on('room:leave', (cb) => {
-      roomManager.leaveCurrentRoom(socket);
-      cb?.({ ok: true });
-    });
-
-    socket.on('room:quickMatch', (payload, cb) => {
-      cb(roomManager.quickMatch(socket, payload?.difficulty ?? 'medium'));
-    });
-
-    socket.on('room:cancelQuickMatch', () => {
-      roomManager.cancelQuickMatch(socket);
-    });
-
-    socket.on('room:updateSettings', (payload, cb) => {
-      const res = roomManager.updateSettings(socket, payload.settings);
-      cb?.(res);
-    });
-
-    socket.on('room:ready', (payload) => {
-      roomManager.setReady(socket, Boolean(payload.ready));
-    });
-
-    socket.on('room:start', (cb) => {
-      const res = roomManager.startRace(socket);
-      cb?.(res);
-    });
-
-    socket.on('room:rematch', (cb) => {
-      const res = roomManager.rematch(socket);
-      cb?.(res);
-    });
-
-    socket.on('race:progress', (payload) => {
-      roomManager.handleProgress(socket, payload);
-    });
-
-    socket.on('race:finish', (payload, cb) => {
-      const res = roomManager.handleFinish(socket, payload);
-      cb?.(res);
-    });
-
-    socket.on('room:reaction', (payload) => {
-      roomManager.handleReaction(socket, payload.emoji);
-    });
-
-    socket.on('tournament:list', (cb) => {
-      cb({ ok: true, tournaments: tournamentManager.listTournaments() });
-    });
-
-    socket.on('tournament:create', (payload, cb) => {
-      cb(tournamentManager.createTournament(socket, payload));
-    });
-
-    socket.on('tournament:join', (payload, cb) => {
-      cb(tournamentManager.joinTournament(socket, payload.tournamentId));
-    });
-
-    socket.on('tournament:start', (payload, cb) => {
-      cb(tournamentManager.startTournament(socket, payload.tournamentId));
-    });
-
-    socket.on('tournament:joinMatch', (payload, cb) => {
-      cb(
-        tournamentManager.joinMatch(
-          socket,
-          payload.tournamentId,
-          payload.matchId,
-        ),
-      );
-    });
-
+    const key = clientKey(socket.handshake.headers, socket.handshake.address, ipHeader);
+    const open = (openConnections.get(key) ?? 0) + 1;
+    openConnections.set(key, open);
     socket.on('disconnect', () => {
+      const left = (openConnections.get(key) ?? 1) - 1;
+      if (left > 0) openConnections.set(key, left);
+      else openConnections.delete(key);
       roomManager.handleDisconnect(socket);
     });
+    if (open > MAX_CONNECTIONS_PER_VISITOR) {
+      socket.disconnect(true);
+      return;
+    }
+
+    // Every message is checked first: one bad message must not stop the server for everyone
+    const untyped = socket as unknown as {
+      on(event: string, listener: (...args: unknown[]) => void): void;
+    };
+    const on = <S extends z.ZodTypeAny>(
+      event: keyof ClientToServerEvents,
+      schema: S,
+      handle: (payload: z.infer<S>) => unknown,
+    ) => {
+      untyped.on(event, (...args) => {
+        if (!liveMessages.allow(socket.id)) {
+          socket.disconnect(true);
+          return;
+        }
+        const last = args[args.length - 1];
+        const reply = typeof last === 'function' ? (last as (res: unknown) => void) : undefined;
+        const parsed = schema.safeParse(args[0] === last && reply ? undefined : args[0]);
+        if (!parsed.success) {
+          reply?.({ ok: false, error: 'That request was not valid.' });
+          return;
+        }
+        try {
+          const result = handle(parsed.data);
+          reply?.(result);
+        } catch (err) {
+          console.error(`${event} failed:`, err);
+          reply?.({ ok: false, error: 'Something went wrong. Try again.' });
+        }
+      });
+    };
+
+    on('player:register', messages.register, ({ token, nickname }) =>
+      registrations.allow(key)
+        ? roomManager.registerSocket(socket, token, nickname)
+        : { ok: false, error: 'Too many attempts. Wait a minute and try again.' },
+    );
+    on('room:create', messages.createRoom, (p) => roomManager.createRoom(socket, p?.settings));
+    on('room:join', messages.joinRoom, (p) => roomManager.joinRoom(socket, p.code, p.asSpectator));
+    on('room:leave', messages.none, () => {
+      roomManager.leaveCurrentRoom(socket);
+      return { ok: true };
+    });
+    on('room:quickMatch', messages.quickMatch, (p) =>
+      roomManager.quickMatch(socket, p?.difficulty ?? 'medium'),
+    );
+    on('room:cancelQuickMatch', messages.none, () => roomManager.cancelQuickMatch(socket));
+    on('room:updateSettings', messages.updateSettings, (p) =>
+      roomManager.updateSettings(socket, p.settings),
+    );
+    on('room:ready', messages.ready, (p) => roomManager.setReady(socket, p.ready));
+    on('room:start', messages.none, () => roomManager.startRace(socket));
+    on('room:rematch', messages.none, () => roomManager.rematch(socket));
+    on('race:progress', messages.typing, (p) => roomManager.handleProgress(socket, p));
+    on('race:finish', messages.typing, (p) => roomManager.handleFinish(socket, p));
+    on('room:reaction', messages.reaction, (p) => roomManager.handleReaction(socket, p.emoji));
+
+    on('tournament:list', messages.none, () => ({
+      ok: true,
+      tournaments: tournamentManager.listTournaments(),
+    }));
+    on('tournament:create', messages.createTournament, (p) =>
+      tournamentManager.createTournament(socket, p),
+    );
+    on('tournament:join', messages.tournament, (p) =>
+      tournamentManager.joinTournament(socket, p.tournamentId),
+    );
+    on('tournament:start', messages.tournament, (p) =>
+      tournamentManager.startTournament(socket, p.tournamentId),
+    );
+    on('tournament:joinMatch', messages.tournamentMatch, (p) =>
+      tournamentManager.joinMatch(socket, p.tournamentId, p.matchId),
+    );
   });
 
   const start = (port = configuredPort, host = '0.0.0.0') =>

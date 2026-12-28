@@ -285,11 +285,15 @@ describe('TypeArena Server Integration Suite', () => {
     const lbRes = await fetch(`${baseUrl}/api/leaderboard?period=today`).then((r) => r.json());
     expect(lbRes.entries.some((e: { nickname: string }) => e.nickname === 'DailyHero')).toBe(true);
 
-    const dailyAfter = await fetch(`${baseUrl}/api/daily?token=tok-daily-hero`).then((r) => r.json());
+    const dailyAfter = await fetch(`${baseUrl}/api/daily`, {
+      headers: { 'X-Player-Token': 'tok-daily-hero' },
+    }).then((r) => r.json());
     expect(dailyAfter.leaderboard.length).toBeGreaterThanOrEqual(1);
     expect(dailyAfter.myBest?.wpm).toBeGreaterThan(50);
 
-    const statsRes = await fetch(`${baseUrl}/api/stats/tok-daily-hero`).then((r) => r.json());
+    const statsRes = await fetch(`${baseUrl}/api/stats`, {
+      headers: { 'X-Player-Token': 'tok-daily-hero' },
+    }).then((r) => r.json());
     expect(statsRes.profile.nickname).toBe('DailyHero');
     expect(statsRes.keyStats.find((k: { key: string }) => k.key === 'e')?.attempts).toBe(20);
   });

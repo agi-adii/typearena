@@ -207,6 +207,8 @@ export interface LeaderboardEntry {
 }
 
 export interface DailyChallengeInfo {
+  /** The public ID of the player who asked, to find their own row */
+  myPlayerId?: string;
   date: string;
   text: string;
   difficulty: Difficulty;

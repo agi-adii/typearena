@@ -11,6 +11,7 @@ import {
   evaluateNewAchievements,
   getLevelFromXp,
 } from '@typearena/shared';
+import { publicPlayerId } from '../players.js';
 
 function todayIsoDate(): string {
   const d = new Date();
@@ -33,6 +34,35 @@ export class TypeArenaDatabase {
     }
     this.db = new DatabaseSync(dbPath);
     this.initSchema();
+    this.replaceTokensWithPublicIds(dbPath);
+  }
+
+  /** Databases made before version 1 used each player's secret token as their ID. */
+  private replaceTokensWithPublicIds(dbPath: string) {
+    const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as {
+      user_version: number;
+    };
+    if (version >= 1) return;
+
+    const players = this.db.prepare('SELECT id FROM players').all() as { id: string }[];
+    const backup = `${dbPath}.before-private-ids`;
+    if (players.length > 0 && dbPath !== ':memory:' && !fs.existsSync(backup)) {
+      this.db.prepare('VACUUM INTO ?').run(backup);
+    }
+
+    this.db.exec('BEGIN; PRAGMA defer_foreign_keys = ON;');
+    try {
+      for (const { id } of players) {
+        const publicId = publicPlayerId(id);
+        this.db.prepare('UPDATE players SET id = ? WHERE id = ?').run(publicId, id);
+        this.db.prepare('UPDATE results SET player_id = ? WHERE player_id = ?').run(publicId, id);
+        this.db.prepare('UPDATE key_stats SET player_id = ? WHERE player_id = ?').run(publicId, id);
+      }
+      this.db.exec('PRAGMA user_version = 1; COMMIT;');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   private initSchema() {
@@ -113,6 +143,13 @@ export class TypeArenaDatabase {
     token: string,
     nickname: string,
   ): { ok: true; player: PlayerProfile } | { ok: false; error: string } {
+    return this.savePlayer(publicPlayerId(token), nickname);
+  }
+
+  private savePlayer(
+    playerId: string,
+    nickname: string,
+  ): { ok: true; player: PlayerProfile } | { ok: false; error: string } {
     const cleanNick = nickname.trim();
     if (cleanNick.length < 2 || cleanNick.length > 20) {
       return { ok: false, error: 'Nickname must be 2 to 20 characters.' };
@@ -126,7 +163,7 @@ export class TypeArenaDatabase {
 
     const conflict = this.db
       .prepare('SELECT id FROM players WHERE nickname = ? COLLATE NOCASE AND id != ?')
-      .get(cleanNick, token) as { id: string } | undefined;
+      .get(cleanNick, playerId) as { id: string } | undefined;
 
     if (conflict) {
       return {
@@ -137,29 +174,29 @@ export class TypeArenaDatabase {
 
     const existing = this.db
       .prepare('SELECT id FROM players WHERE id = ?')
-      .get(token) as { id: string } | undefined;
+      .get(playerId) as { id: string } | undefined;
 
     if (existing) {
       this.db
         .prepare('UPDATE players SET nickname = ? WHERE id = ?')
-        .run(cleanNick, token);
+        .run(cleanNick, playerId);
     } else {
       this.db
         .prepare(
           `INSERT INTO players (id, nickname, xp, level, streak_days, last_active_date, achievements_json, created_at)
            VALUES (?, ?, 0, 1, 0, NULL, '[]', ?)`,
         )
-        .run(token, cleanNick, new Date().toISOString());
+        .run(playerId, cleanNick, new Date().toISOString());
     }
 
-    const profile = this.getPlayer(token)!;
+    const profile = this.getPlayer(playerId)!;
     return { ok: true, player: profile };
   }
 
-  getPlayer(token: string): PlayerProfile | null {
+  getPlayer(playerId: string): PlayerProfile | null {
     const row = this.db
       .prepare('SELECT * FROM players WHERE id = ?')
-      .get(token) as
+      .get(playerId) as
       | {
           id: string;
           nickname: string;
@@ -183,7 +220,7 @@ export class TypeArenaDatabase {
            COALESCE(AVG(CASE WHEN verified = 1 THEN accuracy END), 100) AS avgAccuracy
          FROM results WHERE player_id = ?`,
       )
-      .get(token) as {
+      .get(playerId) as {
       totalTests: number;
       bestWpm: number;
       avgWpm: number;
@@ -220,7 +257,7 @@ export class TypeArenaDatabase {
     // Ensure player exists
     const existing = this.getPlayer(record.playerId);
     if (!existing) {
-      this.registerPlayer(record.playerId, record.nickname || 'Player');
+      this.savePlayer(record.playerId, record.nickname || 'Player');
     }
 
     this.db
@@ -406,12 +443,12 @@ export class TypeArenaDatabase {
     });
   }
 
-  getPlayerResults(token: string, limit = 50): TestResultRecord[] {
+  getPlayerResults(playerId: string, limit = 50): TestResultRecord[] {
     const rows = this.db
       .prepare(
         `SELECT * FROM results WHERE player_id = ? ORDER BY created_at DESC LIMIT ?`,
       )
-      .all(token, limit) as Array<{
+      .all(playerId, limit) as Array<{
       id: string;
       player_id: string;
       nickname: string;
@@ -502,13 +539,13 @@ export class TypeArenaDatabase {
     return row ?? null;
   }
 
-  getPlayerKeyStats(token: string): KeyStat[] {
+  getPlayerKeyStats(playerId: string): KeyStat[] {
     const rows = this.db
       .prepare(
         `SELECT key_char AS key, attempts, errors, total_time_ms AS totalTimeMs
          FROM key_stats WHERE player_id = ?`,
       )
-      .all(token) as unknown as KeyStat[];
+      .all(playerId) as unknown as KeyStat[];
     return rows;
   }
 }

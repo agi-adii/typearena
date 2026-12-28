@@ -33,6 +33,11 @@ function getBaseUrl(): string {
   return useSettingsStore.getState().serverUrl || 'http://localhost:4000';
 }
 
+/** Lets the server mark the player's own rows without the token appearing in an address. */
+function playerHeader(): Record<string, string> {
+  return { 'X-Player-Token': useSettingsStore.getState().playerToken };
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${getBaseUrl()}${path}`;
   const res = await fetch(url, {
@@ -105,24 +110,23 @@ export const api = {
     mode?: string;
     subMode?: string;
     period?: LeaderboardPeriod;
-  }): Promise<{ entries: LeaderboardEntry[] }> {
+  }): Promise<{ entries: LeaderboardEntry[]; myPlayerId?: string }> {
     const qs = new URLSearchParams();
     if (params.mode) qs.set('mode', params.mode);
     if (params.subMode) qs.set('subMode', params.subMode);
     if (params.period) qs.set('period', params.period);
-    return fetchJson(`/api/leaderboard?${qs.toString()}`);
+    return fetchJson(`/api/leaderboard?${qs.toString()}`, { headers: playerHeader() });
   },
 
-  async getDailyChallenge(token?: string): Promise<DailyChallengeInfo> {
-    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
-    return fetchJson(`/api/daily${qs}`);
+  async getDailyChallenge(): Promise<DailyChallengeInfo> {
+    return fetchJson('/api/daily', { headers: playerHeader() });
   },
 
-  async getPlayerStats(token: string): Promise<{
+  async getPlayerStats(): Promise<{
     profile: PlayerProfile | null;
     results: TestResultRecord[];
     keyStats: KeyStat[];
   }> {
-    return fetchJson(`/api/stats/${encodeURIComponent(token)}`);
+    return fetchJson('/api/stats', { headers: playerHeader() });
   },
 };

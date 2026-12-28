@@ -104,6 +104,13 @@ export class RoomManager {
     const res = this.db.registerPlayer(token, nickname);
     if (!res.ok) return res;
 
+    // Switching player on one connection must not leave the old one behind in a room
+    const previous = this.socketToPlayer.get(socket.id);
+    if (previous && previous.playerId !== res.player.id) {
+      this.cancelQuickMatch(socket);
+      this.leaveCurrentRoom(socket);
+    }
+
     this.socketToPlayer.set(socket.id, {
       playerId: res.player.id,
       nickname: res.player.nickname,
@@ -123,6 +130,12 @@ export class RoomManager {
         existingPlayer.socketId = socket.id;
         existingPlayer.connected = true;
         existingPlayer.nickname = res.player.nickname;
+        socket.join(room.code);
+        this.broadcastRoomState(room);
+      }
+      const spectator = room?.spectators.get(res.player.id);
+      if (room && spectator) {
+        spectator.socketId = socket.id;
         socket.join(room.code);
         this.broadcastRoomState(room);
       }
@@ -157,6 +170,15 @@ export class RoomManager {
     };
     this.rooms.set(code, room);
     return code;
+  }
+
+  /** Removes a tournament room nobody is in. */
+  discardEmptyRoom(code: string) {
+    const room = this.rooms.get(code);
+    if (room && room.players.size === 0 && room.spectators.size === 0) {
+      this.clearRoomTimers(room);
+      this.rooms.delete(code);
+    }
   }
 
   createRoom(
@@ -585,7 +607,9 @@ export class RoomManager {
     if (!room) return;
 
     // Spectators leave immediately on disconnect
-    if (room.spectators.has(ident.playerId)) {
+    const spectator = room.spectators.get(ident.playerId);
+    if (spectator) {
+      if (spectator.socketId !== socket.id) return;
       room.spectators.delete(ident.playerId);
       this.playerToRoom.delete(ident.playerId);
       this.broadcastRoomState(room);
@@ -593,7 +617,8 @@ export class RoomManager {
     }
 
     const player = room.players.get(ident.playerId);
-    if (!player) return;
+    // After a dropped connection the player may already be back on a new one
+    if (!player || player.socketId !== socket.id) return;
 
     // Mark disconnected and start 30s reconnect grace timer
     player.connected = false;

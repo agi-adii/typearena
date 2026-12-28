@@ -7,8 +7,19 @@ function generateToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** In a browser the server that hosts the site also runs the game; desktop and Vite dev use localhost. */
+function getHostedServerUrl(): string | null {
+  const url = import.meta.env.VITE_SERVER_URL?.trim().replace(/\/+$/, '');
+  if (!url) return null;
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+}
+
+/**
+ * The address set when the site was built, if any. Otherwise, in a browser the server that hosts
+ * the site also runs the game; desktop and Vite dev use localhost.
+ */
 function getDefaultServerUrl(): string {
+  const hosted = getHostedServerUrl();
+  if (hosted) return hosted;
   const { protocol, origin, port } = window.location;
   const isHostedSite = protocol.startsWith('http') && port !== '5173';
   return isHostedSite ? origin : 'http://localhost:4000';
@@ -61,6 +72,14 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'typearena-settings-v1',
+      merge: (saved, current) => {
+        const merged = { ...current, ...(saved as Partial<SettingsState>) };
+        // Saved before the site had its own race server: the website itself cannot run races
+        if (getHostedServerUrl() && merged.serverUrl === window.location.origin) {
+          merged.serverUrl = current.serverUrl;
+        }
+        return merged;
+      },
     },
   ),
 );

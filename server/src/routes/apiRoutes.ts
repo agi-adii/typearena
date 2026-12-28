@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
   computeMetrics,
@@ -11,18 +11,13 @@ import {
 import type { TypeArenaDatabase } from '../db/database.js';
 import type { RoomManager } from '../rooms/RoomManager.js';
 import { hashClaim, issueCertificate, normalizeCertificateCode } from '../certificates.js';
+import { RateLimiter } from '../limits.js';
+import { publicPlayerId } from '../players.js';
+import { keystrokeSchema, tokenSchema } from '../validation.js';
 
 const registerSchema = z.object({
-  token: z.string().min(6).max(128),
+  token: tokenSchema,
   nickname: z.string().min(2).max(20),
-});
-
-const keystrokeSchema = z.object({
-  t: z.number(),
-  expected: z.string(),
-  typed: z.string(),
-  index: z.number(),
-  correct: z.boolean(),
 });
 
 const keyStatSchema = z.object({
@@ -33,7 +28,7 @@ const keyStatSchema = z.object({
 });
 
 const soloResultSchema = z.object({
-  token: z.string().min(6).max(128),
+  token: tokenSchema,
   nickname: z.string().min(2).max(20),
   mode: z.enum(['time', 'words', 'quotes', 'code', 'custom', 'daily', 'practice']),
   subMode: z.string().min(1).max(40),
@@ -42,7 +37,7 @@ const soloResultSchema = z.object({
   typedText: z.string().max(10000),
   elapsedMs: z.number().min(50).max(600_000),
   keystrokes: z.array(keystrokeSchema).max(15000),
-  keyStats: z.array(keyStatSchema).optional().default([]),
+  keyStats: z.array(keyStatSchema).max(500).optional().default([]),
 });
 
 const certificateRunSchema = soloResultSchema.pick({
@@ -68,21 +63,42 @@ function getTodayStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The ID of the player asking, from the secret token their own browser sends. */
+function requestPlayerId(req: Request): string | undefined {
+  const parsed = tokenSchema.safeParse(req.get('x-player-token'));
+  return parsed.success ? publicPlayerId(parsed.data) : undefined;
+}
+
 export function createApiRouter(params: {
   db: TypeArenaDatabase;
   roomManager: RoomManager;
   getLanIps: () => string[];
   port: number;
   publicUrl?: string;
+  clientKeyOf: (req: Request) => string;
 }): Router {
-  const { db, roomManager, getLanIps, port, publicUrl } = params;
+  const { db, roomManager, getLanIps, port, publicUrl, clientKeyOf } = params;
   const router = Router();
+
+  // Generous enough for a whole classroom behind one internet connection
+  const reads = new RateLimiter(600, 60_000);
+  const writes = new RateLimiter(240, 60_000);
+  const writesPerDay = new RateLimiter(5_000, 24 * 60 * 60_000);
+  const limit: RequestHandler = (req, res, next) => {
+    const key = clientKeyOf(req);
+    const allowed =
+      req.method === 'POST' ? writes.allow(key) && writesPerDay.allow(key) : reads.allow(key);
+    if (allowed) return next();
+    res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  };
+  router.use(limit);
 
   router.get('/health', (_req, res) => {
     res.json({
       ok: true,
       port,
-      lanIps: getLanIps(),
+      // Only useful to people on the same network, not on a public site
+      lanIps: publicUrl ? [] : getLanIps(),
       publicUrl,
       playersOnline: roomManager.getOnlineCount(),
       serverTime: Date.now(),
@@ -142,7 +158,7 @@ export function createApiRouter(params: {
     const certCode = generateCertificateCode();
     const record = {
       id: `solo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      playerId: data.token,
+      playerId: reg.player.id,
       nickname: reg.player.nickname,
       mode: data.mode,
       subMode: data.subMode,
@@ -224,15 +240,15 @@ export function createApiRouter(params: {
       rawPeriod === 'today' || rawPeriod === 'week' ? rawPeriod : 'all';
 
     const entries = db.getLeaderboard({ mode, subMode, period });
-    res.json({ entries });
+    res.json({ entries, myPlayerId: requestPlayerId(req) });
   });
 
   router.get('/daily', (req, res) => {
     const dateStr = getTodayStr();
     const daily = generateDailyChallengeText(dateStr);
     const leaderboard = db.getDailyLeaderboard(dateStr);
-    const token = typeof req.query.token === 'string' ? req.query.token : undefined;
-    const mine = token ? leaderboard.find((e) => e.playerId === token) : undefined;
+    const myPlayerId = requestPlayerId(req);
+    const mine = leaderboard.find((e) => e.playerId === myPlayerId);
 
     res.json({
       date: dateStr,
@@ -247,16 +263,22 @@ export function createApiRouter(params: {
             createdAt: mine.createdAt,
           }
         : null,
+      myPlayerId,
       leaderboard,
     });
   });
 
-  router.get('/stats/:token', (req, res) => {
-    const token = req.params.token;
-    const profile = db.getPlayer(token);
-    const results = db.getPlayerResults(token);
-    const keyStats = db.getPlayerKeyStats(token);
-    res.json({ profile, results, keyStats });
+  router.get('/stats', (req, res) => {
+    const playerId = requestPlayerId(req);
+    if (!playerId) {
+      res.status(401).json({ error: 'Player token missing.' });
+      return;
+    }
+    res.json({
+      profile: db.getPlayer(playerId),
+      results: db.getPlayerResults(playerId),
+      keyStats: db.getPlayerKeyStats(playerId),
+    });
   });
 
   return router;

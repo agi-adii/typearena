@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TypeArena certificate</title>
+    <script>
+      // Certificate QR codes open /c/TA-XXXX-XXXX; this passes the code to the check page
+      const code = location.pathname.match(/\/c\/([^/]+)/)?.[1] ?? '';
+      location.replace(`/#/check?code=${code}`);
+    </script>
+  </head>
+  <body>
+    <a href="/#/check">Check a certificate</a>
+  </body>
+</html>

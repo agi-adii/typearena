@@ -5,7 +5,6 @@ import type {
   LeaderboardPeriod,
 } from '@typearena/shared';
 import { api } from '../lib/api';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { useNavigate } from 'react-router-dom';
 import { testName } from '../lib/testName';
 
@@ -23,13 +22,13 @@ const PERIODS: { id: LeaderboardPeriod; label: string }[] = [
 ];
 
 export const LeaderboardPage: React.FC = () => {
-  const playerToken = useSettingsStore((s) => s.playerToken);
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'global' | 'daily'>('global');
   const [period, setPeriod] = useState<LeaderboardPeriod>('all');
   const [modeFilter, setModeFilter] = useState<string>('all');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [myPlayerId, setMyPlayerId] = useState<string>();
   const [daily, setDaily] = useState<DailyChallengeInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,9 +43,11 @@ export const LeaderboardPage: React.FC = () => {
           period,
         });
         setEntries(res.entries);
+        setMyPlayerId(res.myPlayerId);
       } else {
-        const info = await api.getDailyChallenge(playerToken);
+        const info = await api.getDailyChallenge();
         setDaily(info);
+        setMyPlayerId(info.myPlayerId);
       }
     } catch (err) {
       setError(
@@ -147,7 +148,7 @@ export const LeaderboardPage: React.FC = () => {
                   {entries.map((e) => (
                     <tr
                       key={`${e.playerId}-${e.rank}`}
-                      className={e.playerId === playerToken ? 'me' : ''}
+                      className={e.playerId === myPlayerId ? 'me' : ''}
                     >
                       <td>{e.rank}</td>
                       <td className="strong">{e.nickname}</td>
@@ -194,7 +195,7 @@ export const LeaderboardPage: React.FC = () => {
                   </thead>
                   <tbody>
                     {daily.leaderboard.map((e) => (
-                      <tr key={e.playerId} className={e.playerId === playerToken ? 'me' : ''}>
+                      <tr key={e.playerId} className={e.playerId === myPlayerId ? 'me' : ''}>
                         <td>{e.rank}</td>
                         <td className="strong">{e.nickname}</td>
                         <td className="right speed">{Math.round(e.wpm)}</td>

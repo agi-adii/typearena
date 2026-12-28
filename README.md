@@ -80,6 +80,12 @@ After changing client code, run `npm run build:client` to update the website.
 
 ---
 
+### Put It Online
+
+To let people play from anywhere, follow [HOSTING.md](HOSTING.md).
+
+---
+
 ### 3. Connect Friends on the Same Wi-Fi
 
 1. **Find the Host PC's IP** (if not printed above):

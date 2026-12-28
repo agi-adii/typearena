@@ -12,6 +12,9 @@ import type { RoomManager } from '../rooms/RoomManager.js';
 type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
+const TOURNAMENT_LIFETIME_MS = 6 * 60 * 60_000;
+const MAX_TOURNAMENTS = 200;
+
 export class TournamentManager {
   private tournaments = new Map<string, TournamentState>();
 
@@ -24,7 +27,18 @@ export class TournamentManager {
     });
   }
 
+  private removeOldTournaments() {
+    for (const t of this.tournaments.values()) {
+      if (Date.now() - Date.parse(t.createdAt) < TOURNAMENT_LIFETIME_MS) continue;
+      for (const match of t.rounds.flat()) {
+        if (match.roomCode) this.roomManager.discardEmptyRoom(match.roomCode);
+      }
+      this.tournaments.delete(t.id);
+    }
+  }
+
   listTournaments(): TournamentState[] {
+    this.removeOldTournaments();
     return Array.from(this.tournaments.values()).sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt),
     );
@@ -36,6 +50,15 @@ export class TournamentManager {
   ): { ok: true; tournament: TournamentState } | { ok: false; error: string } {
     const ident = this.roomManager.getPlayerIdentity(socket.id);
     if (!ident) return { ok: false, error: 'Register a nickname first.' };
+
+    this.removeOldTournaments();
+    const active = Array.from(this.tournaments.values());
+    if (active.some((t) => t.hostId === ident.playerId && t.status === 'open')) {
+      return { ok: false, error: 'You already have a tournament waiting to start.' };
+    }
+    if (active.length >= MAX_TOURNAMENTS) {
+      return { ok: false, error: 'There are too many tournaments right now. Try again later.' };
+    }
 
     const cleanName = params.name.trim().slice(0, 40) || 'TypeArena Knockout';
     const id = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

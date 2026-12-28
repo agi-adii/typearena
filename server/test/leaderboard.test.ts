@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { TestResultRecord } from '@typearena/shared';
 import { TypeArenaDatabase } from '../src/db/database.js';
+import { publicPlayerId } from '../src/players.js';
 
 const NOW = new Date(2026, 5, 15, 12, 0, 0);
 
 function result(id: string, wpm: number, createdAt: Date): TestResultRecord {
   return {
     id,
-    playerId: 'player-one',
+    playerId: publicPlayerId('player-one'),
     nickname: 'PlayerOne',
     mode: 'time',
     subMode: '30s',
