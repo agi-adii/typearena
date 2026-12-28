@@ -22,7 +22,8 @@ Both deploy from the GitHub repository and update themselves whenever you push t
 
 1. Sign in at https://vercel.com with GitHub and import the `typearena` repository.
 2. Leave the build settings alone: `vercel.json` sets them. Keep the root directory as it is.
-3. Before deploying, add this environment variable:
+3. Check the race server address in the `buildCommand` line of `vercel.json`. If your Railway address
+   is different, change it there, or add this environment variable on Vercel, which takes priority:
 
    | Name | Value |
    |---|---|
@@ -30,7 +31,7 @@ Both deploy from the GitHub repository and update themselves whenever you push t
 
 4. Deploy, then copy the website address, such as `typearena.vercel.app`.
 
-If you change `VITE_SERVER_URL` later, redeploy on Vercel: it is built into the pages.
+The address is built into the pages, so redeploy on Vercel after changing the environment variable.
 
 ## 3. Tell the race server where the website is
 
