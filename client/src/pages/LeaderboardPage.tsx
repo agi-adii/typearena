@@ -144,11 +144,11 @@ export const LeaderboardPage: React.FC = () => {
                     <th>Rank</th>
                     <th>Player</th>
                     <th className="right">WPM</th>
-                    <th className="right">Raw</th>
+                    <th className="right wide">Raw</th>
                     <th className="right">Accuracy</th>
                     <th>Test</th>
-                    <th className="right">Level</th>
-                    <th className="right">Date</th>
+                    <th className="right wide">Level</th>
+                    <th className="right wide">Date</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -160,11 +160,11 @@ export const LeaderboardPage: React.FC = () => {
                       <td>{e.rank}</td>
                       <td className="strong">{e.nickname}</td>
                       <td className="right speed">{Math.round(e.wpm)}</td>
-                      <td className="right">{Math.round(e.rawWpm)}</td>
+                      <td className="right wide">{Math.round(e.rawWpm)}</td>
                       <td className="right">{e.accuracy.toFixed(1)}%</td>
                       <td>{testName(e.mode, e.subMode)}</td>
-                      <td className="right">{e.level}</td>
-                      <td className="right">{new Date(e.createdAt).toLocaleDateString()}</td>
+                      <td className="right wide">{e.level}</td>
+                      <td className="right wide">{new Date(e.createdAt).toLocaleDateString()}</td>
                     </tr>
                   ))}
                 </tbody>

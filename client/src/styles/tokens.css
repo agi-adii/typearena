@@ -18,6 +18,11 @@
 
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.4);
 
+  --glass: rgba(34, 36, 38, 0.68);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-shine: rgba(255, 255, 255, 0.14);
+  --glass-pill: rgba(10, 14, 14, 0.55);
+
   --radius-key: 6px;
   --radius-control: 8px;
   --radius-panel: 12px;
@@ -47,4 +52,9 @@
   --warning: #8f6200;
 
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  --glass: rgba(255, 255, 255, 0.52);
+  --glass-edge: rgba(23, 23, 23, 0.1);
+  --glass-shine: rgba(255, 255, 255, 0.95);
+  --glass-pill: rgba(255, 255, 255, 0.8);
 }

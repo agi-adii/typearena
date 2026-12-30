@@ -383,67 +383,78 @@ export const HomePage: React.FC = () => {
       <h1 className="sr-only">Typing test</h1>
 
       <div className={`test-options ${active ? 'dim' : ''}`}>
-        <div className="options" role="group" aria-label="Test type">
-          {MODES.map(({ id, label }) => (
-            <button
-              key={id}
-              className={`option ${mode === id ? 'active' : ''}`}
-              aria-pressed={mode === id}
-              onClick={() => chooseMode(id)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="glass-keys" aria-hidden>
+          <span />
+          <span />
+          <span />
+          <span />
         </div>
-
-        {mode !== 'custom' && mode !== 'daily' && (
-          <div className="options" role="group" aria-label="Test options">
-            {mode === 'time' &&
-              TIME_OPTIONS.map((sec) => (
-                <button
-                  key={sec}
-                  className={`option ${duration === sec ? 'active' : ''}`}
-                  aria-pressed={duration === sec}
-                  onClick={() => setDuration(sec)}
-                >
-                  {sec}s
-                </button>
-              ))}
-            {mode === 'words' &&
-              WORD_OPTIONS.map((cnt) => (
-                <button
-                  key={cnt}
-                  className={`option ${wordCount === cnt ? 'active' : ''}`}
-                  aria-pressed={wordCount === cnt}
-                  onClick={() => setWordCount(cnt)}
-                >
-                  {cnt} words
-                </button>
-              ))}
-            {mode === 'code' &&
-              CODE_LANGUAGES.map((lang) => (
-                <button
-                  key={lang.id}
-                  className={`option ${codeLang === lang.id ? 'active' : ''}`}
-                  aria-pressed={codeLang === lang.id}
-                  onClick={() => setCodeLang(lang.id)}
-                >
-                  {lang.label}
-                </button>
-              ))}
-            {mode !== 'quotes' && <span className="option-divider" />}
-            {DIFFICULTIES.map((d) => (
+        <div className="glass">
+          <div className="options" role="group" aria-label="Test type">
+            {MODES.map(({ id, label }) => (
               <button
-                key={d}
-                className={`option ${difficulty === d ? 'active' : ''}`}
-                aria-pressed={difficulty === d}
-                onClick={() => setDifficulty(d)}
+                key={id}
+                className={`option ${mode === id ? 'active' : ''}`}
+                aria-pressed={mode === id}
+                onClick={() => chooseMode(id)}
               >
-                {d[0].toUpperCase() + d.slice(1)}
+                {label}
               </button>
             ))}
           </div>
-        )}
+
+          {mode !== 'custom' && mode !== 'daily' && (
+            <div className="options" role="group" aria-label="Test options">
+              {mode === 'time' &&
+                TIME_OPTIONS.map((sec) => (
+                  <button
+                    key={sec}
+                    className={`option ${duration === sec ? 'active' : ''}`}
+                    aria-pressed={duration === sec}
+                    onClick={() => setDuration(sec)}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              {mode === 'words' &&
+                WORD_OPTIONS.map((cnt) => (
+                  <button
+                    key={cnt}
+                    className={`option ${wordCount === cnt ? 'active' : ''}`}
+                    aria-pressed={wordCount === cnt}
+                    onClick={() => setWordCount(cnt)}
+                  >
+                    {cnt}
+                    <span className="wide"> words</span>
+                  </button>
+                ))}
+              {mode === 'code' &&
+                CODE_LANGUAGES.map((lang) => (
+                  <button
+                    key={lang.id}
+                    className={`option ${codeLang === lang.id ? 'active' : ''}`}
+                    aria-pressed={codeLang === lang.id}
+                    onClick={() => setCodeLang(lang.id)}
+                  >
+                    {lang.label}
+                  </button>
+                ))}
+              {mode !== 'quotes' && (
+                <span className={`option-divider ${mode === 'code' ? 'break' : ''}`} />
+              )}
+              {DIFFICULTIES.map((d) => (
+                <button
+                  key={d}
+                  className={`option ${difficulty === d ? 'active' : ''}`}
+                  aria-pressed={difficulty === d}
+                  onClick={() => setDifficulty(d)}
+                >
+                  {d[0].toUpperCase() + d.slice(1)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="test-body">

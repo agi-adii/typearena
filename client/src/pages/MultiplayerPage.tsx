@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Award, Copy } from 'lucide-react';
 import type {
   CodeLanguage,
   Difficulty,
@@ -418,21 +418,19 @@ export const MultiplayerPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="row">
+            <div className="row tourney-form">
               <input
                 className="input"
                 aria-label="Tournament name"
                 value={tourneyName}
                 onChange={(e) => setTourneyName(e.target.value)}
                 placeholder="Tournament name"
-                style={{ width: 240 }}
               />
               <select
                 className="select"
                 aria-label="Tournament size"
                 value={tourneySize}
                 onChange={(e) => setTourneySize(Number(e.target.value) as 4 | 8 | 16)}
-                style={{ width: 128 }}
               >
                 <option value={4}>4 players</option>
                 <option value={8}>8 players</option>
@@ -443,7 +441,6 @@ export const MultiplayerPage: React.FC = () => {
                 aria-label="Tournament difficulty"
                 value={tourneyDiff}
                 onChange={(e) => setTourneyDiff(e.target.value as Difficulty)}
-                style={{ width: 128 }}
               >
                 {DIFFICULTIES.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -822,11 +819,11 @@ export const MultiplayerPage: React.FC = () => {
                       <th>Place</th>
                       <th>Player</th>
                       <th className="right">WPM</th>
-                      <th className="right">Raw</th>
+                      <th className="right wide">Raw</th>
                       <th className="right">Accuracy</th>
-                      <th className="right">Consistency</th>
-                      <th className="right">Time</th>
-                      <th className="right">XP</th>
+                      <th className="right wide">Consistency</th>
+                      <th className="right wide">Time</th>
+                      <th className="right wide">XP</th>
                       <th className="right">
                         <span className="sr-only">Certificate</span>
                       </th>
@@ -838,11 +835,11 @@ export const MultiplayerPage: React.FC = () => {
                         <td>{r.rank}</td>
                         <td className="strong">{r.nickname}</td>
                         <td className="right speed">{Math.round(r.wpm)}</td>
-                        <td className="right">{Math.round(r.rawWpm)}</td>
+                        <td className="right wide">{Math.round(r.rawWpm)}</td>
                         <td className="right">{r.accuracy.toFixed(1)}%</td>
-                        <td className="right">{Math.round(r.consistency)}%</td>
-                        <td className="right">{(r.finishTimeMs / 1000).toFixed(1)}s</td>
-                        <td className="right">+{r.xpEarned}</td>
+                        <td className="right wide">{Math.round(r.consistency)}%</td>
+                        <td className="right wide">{(r.finishTimeMs / 1000).toFixed(1)}s</td>
+                        <td className="right wide">+{r.xpEarned}</td>
                         <td className="right">
                           {!r.verified ? (
                             <span className="negative" title={r.flagReason}>
@@ -853,6 +850,7 @@ export const MultiplayerPage: React.FC = () => {
                             r.wpm > 0 && (
                               <button
                                 className="btn btn-quiet btn-sm"
+                                aria-label="Certificate"
                                 onClick={() =>
                                   setCertResult({
                                     wpm: r.wpm,
@@ -862,7 +860,8 @@ export const MultiplayerPage: React.FC = () => {
                                   })
                                 }
                               >
-                                Certificate
+                                <Award className="phone-only" aria-hidden />
+                                <span className="wide">Certificate</span>
                               </button>
                             )
                           )}

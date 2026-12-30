@@ -55,6 +55,10 @@ svg.lucide {
   outline-offset: 2px;
 }
 
+.phone-only {
+  display: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -75,11 +79,64 @@ svg.lucide {
   width: 100%;
   max-width: 1168px;
   margin: 0 auto;
-  padding: 0 24px;
-  min-height: 64px;
+  padding: 12px 24px 0;
+  position: relative;
+  z-index: 20;
+}
+
+/* Frosted bar, like the test options. Two keys behind it show through the glass */
+.topbar-glass {
+  position: relative;
+  min-height: 56px;
+  padding: 0 12px 0 16px;
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 8px 24px rgba(0, 0, 0, 0.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+
+.topbar-keys span {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: var(--accent);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.topbar-keys span:nth-child(1) {
+  top: 3px;
+  right: 25%;
+  transform: rotate(-12deg);
+}
+
+.topbar-keys span:nth-child(2) {
+  bottom: -9px;
+  right: 11%;
+  width: 34px;
+  height: 34px;
+  background: #e3b04b;
+  transform: rotate(14deg);
+}
+
+/* Stays in sight on big screens, where the page can slide under the glass */
+@media (min-width: 1080px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* No room for icons next to the names */
+@media (max-width: 799px), (min-width: 1080px) and (max-width: 1199px) {
+  .topnav svg {
+    display: none;
+  }
 }
 
 .wordmark {
@@ -107,7 +164,7 @@ svg.lucide {
   height: 32px;
   padding: 0 12px;
   border-radius: var(--radius-control);
-  color: var(--text-2);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
   text-decoration: none;
   white-space: nowrap;
   transition: color 140ms var(--ease), background-color 140ms var(--ease);
@@ -119,8 +176,9 @@ svg.lucide {
 }
 
 .topnav a.active {
-  color: var(--text);
-  background: var(--raised);
+  color: var(--accent);
+  background: var(--glass-pill);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .topbar-end {
@@ -129,8 +187,14 @@ svg.lucide {
   gap: 4px;
 }
 
+.topbar-name {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .topbar-level {
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -396,6 +460,14 @@ code {
   color: var(--text-2);
 }
 
+.tourney-form .input {
+  width: 240px;
+}
+
+.tourney-form .select {
+  width: 128px;
+}
+
 input[type='range'] {
   width: 184px;
   accent-color: var(--accent);
@@ -448,11 +520,107 @@ kbd.lg {
 }
 
 .test-options {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 20px 28px;
+  transition: opacity 200ms var(--ease);
+}
+
+/* Frosted panel. The keys behind it are what the glass blurs */
+.glass {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-float);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+
+.glass .option {
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
+.glass .option:hover {
+  color: var(--text);
+}
+
+.glass .option.active {
+  color: var(--accent);
+  background: var(--glass-pill);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.glass-keys {
   transition: opacity 200ms var(--ease);
+}
+
+/* Out of sight while typing */
+.test-options.dim:not(:hover, :focus-within) .glass-keys {
+  opacity: 0;
+}
+
+.glass-keys span {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  background: var(--accent);
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.2);
+}
+
+.glass-keys span:nth-child(1) {
+  top: 0;
+  left: 2px;
+  transform: rotate(-14deg);
+}
+
+.glass-keys span:nth-child(2) {
+  bottom: 2px;
+  left: 24%;
+  width: 48px;
+  height: 48px;
+  background: #e3b04b;
+  transform: rotate(10deg);
+}
+
+.glass-keys span:nth-child(3) {
+  top: 2px;
+  right: 26%;
+  width: 52px;
+  height: 52px;
+  transform: rotate(-8deg);
+}
+
+.glass-keys span:nth-child(4) {
+  right: 2px;
+  bottom: 0;
+  transform: rotate(13deg);
+}
+
+@media (max-width: 600px) {
+  .test-options {
+    width: 100%;
+    padding: 16px 0;
+  }
+
+  .glass {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar-glass,
+  .glass {
+    background: var(--surface);
+  }
 }
 
 .test-options .options {
@@ -1243,11 +1411,11 @@ kbd.lg {
   gap: 16px;
 }
 
-@media (max-width: 880px) {
-  .topbar {
+@media (max-width: 1079px) {
+  .topbar-glass {
     flex-wrap: wrap;
-    gap: 0 16px;
-    padding: 12px 16px;
+    gap: 4px 16px;
+    padding: 8px 12px;
   }
 
   .topbar-end {
@@ -1259,6 +1427,12 @@ kbd.lg {
     flex-basis: 100%;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+}
+
+@media (max-width: 880px) {
+  .topbar {
+    padding: 12px 16px 0;
   }
 
   .main-content {
@@ -1313,28 +1487,100 @@ kbd.lg {
     display: none;
   }
 
-  .topbar-link {
-    display: block;
-    max-width: 144px;
-    line-height: 32px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .topbar {
+    padding-top: 8px;
   }
 
+  /* No glass here: it would keep the menu inside it from sitting on the edge of the screen */
+  .topbar-glass {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .topbar-keys {
+    display: none;
+  }
+
+  .topbar-link {
+    height: 40px;
+  }
+
+  /* The menu is a glass bar at the bottom, in reach of a thumb */
   .topnav {
-    flex-wrap: wrap;
-    margin-top: 8px;
+    position: fixed;
+    inset: auto 8px 8px;
+    gap: 0;
+    padding: 4px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 18px;
+    background: var(--glass);
+    box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-float);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
   }
 
   .topnav a {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    flex-direction: column;
     justify-content: center;
-    height: 36px;
-    padding: 0 10px;
+    gap: 2px;
+    height: 48px;
+    padding: 0 2px;
+    border-radius: 14px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .topnav a svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Out of the way of the keyboard */
+  body:has(textarea:focus, input:not([type='range']):focus) .topnav {
+    display: none;
   }
 
   .main-content {
-    padding-top: 8px;
+    padding: 8px 16px 96px;
+  }
+
+  .wide {
+    display: none;
+  }
+
+  .phone-only {
+    display: inline;
+  }
+
+  .setting {
+    flex-wrap: nowrap;
+  }
+
+  .setting input[type='range'] {
+    width: 150px;
+  }
+
+  .tourney-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tourney-form .input,
+  .tourney-form .select {
+    width: 100%;
+  }
+
+  .tourney-form .input,
+  .tourney-form .btn {
+    grid-column: 1 / -1;
   }
 
   .page {
@@ -1366,11 +1612,29 @@ kbd.lg {
     width: 40px;
   }
 
+  .glass .options {
+    width: 100%;
+    gap: 2px;
+  }
+
+  /* Lengths and difficulty share one line, on narrow phones too */
+  .glass .option {
+    flex: 1 1 auto;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+
   /* Each group of options starts on its own line */
   .option-divider {
     width: 100%;
     height: 0;
     margin: 0;
+  }
+
+  .glass .option-divider:not(.break) {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
   }
 
   .test {
@@ -1379,7 +1643,7 @@ kbd.lg {
 
   .test-options .options:first-child {
     display: grid;
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .test-body {
@@ -1449,6 +1713,10 @@ kbd.lg {
 
   .data-table th,
   .data-table td {
+    padding: 0 6px;
+  }
+
+  .data-table .btn {
     padding: 0 10px;
   }
 

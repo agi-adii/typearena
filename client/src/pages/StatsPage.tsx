@@ -8,7 +8,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts';
-import { Check, Lock } from 'lucide-react';
+import { Award, Check, Lock } from 'lucide-react';
 import { ACHIEVEMENTS, getLevelFromXp, type TestResultRecord } from '@typearena/shared';
 import { useLocalHistoryStore } from '../store/useLocalHistoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -168,10 +168,10 @@ export const StatsPage: React.FC = () => {
                   <th>Date</th>
                   <th>Test</th>
                   <th className="right">WPM</th>
-                  <th className="right">Raw</th>
+                  <th className="right wide">Raw</th>
                   <th className="right">Accuracy</th>
-                  <th className="right">Consistency</th>
-                  <th className="right">XP</th>
+                  <th className="right wide">Consistency</th>
+                  <th className="right wide">XP</th>
                   <th className="right">
                     <span className="sr-only">Certificate</span>
                   </th>
@@ -181,24 +181,33 @@ export const StatsPage: React.FC = () => {
                 {results.slice(0, 25).map((r) => (
                   <tr key={r.id}>
                     <td>
-                      {new Date(r.createdAt).toLocaleString(undefined, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
+                      <span className="wide">
+                        {new Date(r.createdAt).toLocaleString(undefined, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                      <span className="phone-only">
+                        {new Date(r.createdAt).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
                     </td>
                     <td>{testName(r.mode, r.subMode)}</td>
                     <td className="right speed">{Math.round(r.wpm)}</td>
-                    <td className="right">{Math.round(r.rawWpm)}</td>
+                    <td className="right wide">{Math.round(r.rawWpm)}</td>
                     <td className="right">{r.accuracy.toFixed(1)}%</td>
-                    <td className="right">{Math.round(r.consistency)}%</td>
-                    <td className="right">+{r.xpEarned}</td>
+                    <td className="right wide">{Math.round(r.consistency)}%</td>
+                    <td className="right wide">+{r.xpEarned}</td>
                     <td className="right">
                       {!r.verified ? (
                         <span className="negative">Not counted</span>
                       ) : (
                         r.wpm > 0 && (
-                          <button className="btn btn-quiet btn-sm" onClick={() => setSelectedCert(r)}>
-                            Certificate
+                          <button className="btn btn-quiet btn-sm" aria-label="Certificate" onClick={() => setSelectedCert(r)}>
+                            <Award className="phone-only" aria-hidden />
+                            <span className="wide">Certificate</span>
                           </button>
                         )
                       )}
