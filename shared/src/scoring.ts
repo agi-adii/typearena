@@ -85,6 +85,63 @@ export function evaluateTypedText(
   return { correctChars, incorrectChars, extraChars };
 }
 
+/** Marks the spaces that start a line of code: the editor types those, not the player. */
+function findIndentation(text: string): boolean[] {
+  const marks: boolean[] = [];
+  let lineStart = false;
+  for (const ch of text.split('')) {
+    lineStart = ch === '\n' || (lineStart && ch === ' ');
+    marks.push(lineStart && ch === ' ');
+  }
+  return marks;
+}
+
+/**
+ * Follows a player through the text and knows how many characters count towards their speed at any
+ * moment. Only words without a mistake count, with the space after them, as in other typing tests.
+ * The word being typed counts as long as it is right so far.
+ */
+class SpeedCounter {
+  private steps: { done: number; word: number; ok: boolean }[] = [
+    { done: 0, word: 0, ok: true },
+  ];
+
+  constructor(
+    private target: string,
+    private indentation: boolean[],
+  ) {}
+
+  type(ch: string) {
+    const index = this.steps.length - 1;
+    const { done, word, ok } = this.steps[index];
+    const expected = this.target[index];
+    const right = ok && ch === expected;
+    if (this.indentation[index]) {
+      this.steps.push({ done, word, ok });
+    } else if (expected === ' ' || expected === '\n') {
+      this.steps.push({ done: right ? done + word + 1 : done, word: 0, ok: true });
+    } else {
+      this.steps.push({ done, word: word + 1, ok: right });
+    }
+  }
+
+  erase() {
+    if (this.steps.length > 1) this.steps.pop();
+  }
+
+  get chars(): number {
+    const { done, word, ok } = this.steps[this.steps.length - 1];
+    return ok ? done + word : done;
+  }
+}
+
+/** How many of the typed characters count towards WPM. */
+export function countSpeedChars(targetText: string, typedText: string): number {
+  const counter = new SpeedCounter(targetText, findIndentation(targetText));
+  for (const ch of typedText.slice(0, targetText.length).split('')) counter.type(ch);
+  return counter.chars;
+}
+
 /**
  * Builds per-second WPM timeline and full metrics from keystroke history and final text.
  * Used identically on client (preview) and server (authoritative scoring).
@@ -103,8 +160,9 @@ export function computeMetrics(params: {
     typedText,
   );
 
-  // Exclude Backspace from keystroke accuracy denominator
-  const charStrokes = keystrokes.filter((k) => k.typed !== 'Backspace');
+  // Backspace and automatic indentation are not typing
+  const indentation = findIndentation(targetText);
+  const charStrokes = keystrokes.filter((k) => k.typed !== 'Backspace' && !indentation[k.index]);
   const totalKeystrokes =
     charStrokes.length > 0 ? charStrokes.length : typedText.length;
   const correctKeystrokes =
@@ -112,7 +170,7 @@ export function computeMetrics(params: {
       ? charStrokes.filter((k) => k.correct).length
       : correctChars;
 
-  const wpm = calculateWpm(correctChars, safeElapsed);
+  const wpm = calculateWpm(countSpeedChars(targetText, typedText), safeElapsed);
   const rawWpm = calculateRawWpm(
     totalKeystrokes > 0 ? totalKeystrokes : correctChars + incorrectChars + extraChars,
     safeElapsed,
@@ -141,17 +199,26 @@ export function computeMetrics(params: {
     }
   }
 
-  let cumulativeCorrect = 0;
+  // The chart replays the keys, so letters that were erased and typed again count once
+  const counter = new SpeedCounter(targetText, indentation);
+  let replayed = 0;
   let cumulativeTotal = 0;
   const timeline: WpmTimelinePoint[] = [];
   const intervalWpms: number[] = [];
 
   for (let i = 0; i < totalSeconds; i++) {
-    cumulativeCorrect += buckets[i].correct;
     cumulativeTotal += buckets[i].total;
     const sec = i + 1;
+    while (
+      replayed < keystrokes.length &&
+      (sec === totalSeconds || keystrokes[replayed].t < sec * 1000)
+    ) {
+      const { typed } = keystrokes[replayed++];
+      if (typed === 'Backspace') counter.erase();
+      else counter.type(typed);
+    }
     const secMs = Math.min(sec * 1000, Math.max(safeElapsed, 1000));
-    const cumWpm = calculateWpm(cumulativeCorrect, secMs);
+    const cumWpm = calculateWpm(counter.chars, secMs);
     const cumRaw = calculateRawWpm(cumulativeTotal, secMs);
     timeline.push({
       second: sec,

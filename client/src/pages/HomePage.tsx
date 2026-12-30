@@ -286,7 +286,11 @@ export const HomePage: React.FC = () => {
     [text, mode, subMode, difficulty, playerToken, nickname, addResult],
   );
 
-  // Live timer loop
+  const typedRef = useRef(typed);
+  typedRef.current = typed;
+
+  // Live timer loop. Reads what was typed from a ref: restarting the timer at every key would stop
+  // it from ticking while someone types fast, and the test would run too long.
   useEffect(() => {
     if (!active || finished) return;
     const id = window.setInterval(() => {
@@ -295,11 +299,11 @@ export const HomePage: React.FC = () => {
       setElapsedMs(nowElapsed);
 
       if (mode === 'time' && nowElapsed >= duration * 1000) {
-        finalizeTest(typed, duration * 1000);
+        finalizeTest(typedRef.current, duration * 1000);
       }
     }, 80);
     return () => window.clearInterval(id);
-  }, [active, finished, mode, duration, typed, finalizeTest]);
+  }, [active, finished, mode, duration, finalizeTest]);
 
   // Quick restart shortcut (Escape)
   useEffect(() => {
@@ -315,13 +319,20 @@ export const HomePage: React.FC = () => {
 
   const handleTypeChange = (nextTyped: string, ev: KeystrokeEvent) => {
     if (finished) return;
-    keystrokesRef.current.push(ev);
-    setTyped(nextTyped);
-
     const currentElapsed =
       startTimeRef.current !== null
         ? Math.max(1, Math.round(performance.now() - startTimeRef.current))
         : Math.max(1, ev.t);
+
+    // Time was already up when this key was pressed
+    if (mode === 'time' && currentElapsed >= duration * 1000) {
+      finalizeTest(typedRef.current, duration * 1000);
+      return;
+    }
+
+    keystrokesRef.current.push(ev);
+    setTyped(nextTyped);
+    setElapsedMs(currentElapsed);
 
     // Record ghost point every ~250ms or every 4 chars
     const lastGhost = ghostPointsRef.current[ghostPointsRef.current.length - 1];
@@ -352,7 +363,8 @@ export const HomePage: React.FC = () => {
     const m = computeMetrics({
       targetText: text,
       typedText: typed,
-      elapsedMs: Math.max(elapsedMs, 300),
+      // The first letters come too soon after the start to say anything about speed
+      elapsedMs: Math.max(elapsedMs, 1000),
       keystrokes: keystrokesRef.current,
     });
     return { wpm: Math.round(m.wpm), accuracy: m.accuracy };

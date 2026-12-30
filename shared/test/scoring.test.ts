@@ -68,6 +68,63 @@ describe('WPM and Raw WPM calculations', () => {
   });
 });
 
+describe('Speed only counts what was really typed', () => {
+  // 200 ms per character is 300 characters a minute, exactly 60 WPM
+  const score = (target: string, typed: string) => {
+    const keystrokes = simulateKeystrokes(target, typed, 200);
+    return computeMetrics({
+      targetText: target,
+      typedText: typed,
+      elapsedMs: keystrokes[keystrokes.length - 1].t,
+      keystrokes,
+    });
+  };
+
+  it('gives exactly 60 WPM for faultless typing at 60 WPM', () => {
+    const text = 'the quick brown fox jumps over the lazy dog';
+    const m = score(text, text);
+    expect(m.wpm).toBe(60);
+    expect(m.rawWpm).toBe(60);
+    expect(m.timeline[m.timeline.length - 1].wpm).toBe(60);
+  });
+
+  it('gives nothing for a word with a mistake in it', () => {
+    // "good " and "last" count, 9 of 14 characters
+    expect(score('good word last', 'good wxrd last').wpm).toBe(38.6);
+    expect(score('good word last', 'xood wxrd lasx').wpm).toBe(0);
+  });
+
+  it('counts a word that was corrected, once', () => {
+    const m = computeMetrics({
+      targetText: 'cat',
+      typedText: 'cat',
+      elapsedMs: 1000,
+      keystrokes: [
+        { t: 100, expected: 'c', typed: 'c', index: 0, correct: true },
+        { t: 200, expected: 'a', typed: 'a', index: 1, correct: true },
+        { t: 300, expected: '', typed: 'Backspace', index: 1, correct: false },
+        { t: 400, expected: 'a', typed: 'a', index: 1, correct: true },
+        { t: 500, expected: 't', typed: 't', index: 2, correct: true },
+      ],
+    });
+    expect(m.wpm).toBe(36);
+    expect(m.timeline[0].wpm).toBe(36);
+  });
+
+  it('leaves out the automatic indentation in code', () => {
+    const target = 'if x:\n        go';
+    const keystrokes: KeystrokeEvent[] = [];
+    let t = 0;
+    target.split('').forEach((ch, index) => {
+      if (index < 6 || index > 13) t += 200;
+      keystrokes.push({ t, expected: ch, typed: ch, index, correct: true });
+    });
+    const m = computeMetrics({ targetText: target, typedText: target, elapsedMs: t, keystrokes });
+    expect(m.wpm).toBe(60);
+    expect(m.rawWpm).toBe(60);
+  });
+});
+
 describe('Accuracy calculations', () => {
   it('computes percentage accuracy cleanly', () => {
     expect(calculateAccuracy(95, 100)).toBe(95);

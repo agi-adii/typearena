@@ -143,7 +143,8 @@ export const PracticePage: React.FC = () => {
     const m = computeMetrics({
       targetText: lesson.text,
       typedText: typed,
-      elapsedMs: Math.max(elapsedMs, 300),
+      // The first letters come too soon after the start to say anything about speed
+      elapsedMs: Math.max(elapsedMs, 1000),
       keystrokes: keystrokesRef.current,
     });
     return { wpm: Math.round(m.wpm), accuracy: m.accuracy };
@@ -214,6 +215,7 @@ export const PracticePage: React.FC = () => {
                 startTimeRef.current !== null
                   ? Math.max(1, Math.round(performance.now() - startTimeRef.current))
                   : Math.max(1, ev.t);
+              setElapsedMs(ms);
               if (next.length >= lesson.text.length) {
                 completeLesson(next, ms);
               }
