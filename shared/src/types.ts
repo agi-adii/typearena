@@ -158,6 +158,8 @@ export interface RoomState {
   raceDurationMs?: number;
   serverTime: number;
   results?: RaceResultEntry[];
+  /** In a tournament match, the server time from which a player may start without their opponent */
+  soloStartAt?: number;
   tournamentId?: string;
   matchId?: string;
 }

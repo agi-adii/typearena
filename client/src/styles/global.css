@@ -532,6 +532,42 @@ kbd.lg {
   user-select: none;
 }
 
+/* Invisible, takes the key presses */
+.typing-field {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* On touch screens it covers the text: a tap on the field itself always opens the keyboard */
+@media (pointer: coarse) {
+  .typing-field {
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    resize: none;
+    overflow: hidden;
+    /* Below 16px iPhones zoom the page in */
+    font-size: 16px;
+    caret-color: transparent;
+    pointer-events: auto;
+  }
+
+  /* Leaves room for the speed and time above the text */
+  .typing-box {
+    scroll-margin-top: 72px;
+  }
+
+  .hints {
+    display: none;
+  }
+}
+
 .typing-viewport {
   position: relative;
   overflow: hidden;
@@ -1251,6 +1287,195 @@ kbd.lg {
 
   .setting {
     flex-wrap: wrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .input,
+  .select {
+    height: 44px;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+  }
+
+  .code-input {
+    height: 56px;
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar-level {
+    display: none;
+  }
+
+  .topbar-link {
+    display: block;
+    max-width: 144px;
+    line-height: 32px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topnav {
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .topnav a {
+    flex: 1 0 auto;
+    justify-content: center;
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .main-content {
+    padding-top: 8px;
+  }
+
+  .page {
+    gap: 32px;
+  }
+
+  .page-title {
+    font-size: 26px;
+    line-height: 32px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .btn {
+    height: 44px;
+  }
+
+  .option,
+  .btn-sm,
+  .react-btn,
+  .icon-btn {
+    height: 40px;
+  }
+
+  .react-btn,
+  .icon-btn {
+    width: 40px;
+  }
+
+  /* Each group of options starts on its own line */
+  .option-divider {
+    width: 100%;
+    height: 0;
+    margin: 0;
+  }
+
+  .test {
+    gap: 24px;
+  }
+
+  .test-options .options:first-child {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .test-body {
+    justify-content: flex-start;
+  }
+
+  .hud-end {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .typing-viewport.code-mode {
+    max-height: 220px;
+  }
+
+  .result,
+  .result-main {
+    gap: 24px;
+  }
+
+  .result-main > div:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .result-big + .result-big {
+    margin-top: 0;
+  }
+
+  .result-big b {
+    font-size: 48px;
+  }
+
+  .chart {
+    height: 200px;
+  }
+
+  .figures,
+  .figures.lg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .figures.lg b {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .keyboard.heat {
+    --u: calc((100vw - 32px) / 15);
+  }
+
+  .keyboard.heat .key {
+    height: 32px;
+    font-size: 11px;
+  }
+
+  .keyboard.heat .key small {
+    display: none;
+  }
+
+  .legend {
+    justify-content: flex-start;
+    gap: 8px 16px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0 10px;
+  }
+
+  .achievements {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .room-code {
+    font-size: 28px;
+  }
+
+  .countdown {
+    padding: 8px 0;
+  }
+
+  .countdown b {
+    font-size: 64px;
+    line-height: 72px;
+  }
+
+  .dialog-backdrop {
+    padding: 12px;
+    place-items: start center;
+  }
+
+  .dialog {
+    padding: 16px;
   }
 }
 

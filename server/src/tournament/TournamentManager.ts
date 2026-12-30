@@ -31,7 +31,7 @@ export class TournamentManager {
     for (const t of this.tournaments.values()) {
       if (Date.now() - Date.parse(t.createdAt) < TOURNAMENT_LIFETIME_MS) continue;
       for (const match of t.rounds.flat()) {
-        if (match.roomCode) this.roomManager.discardEmptyRoom(match.roomCode);
+        if (match.roomCode) this.roomManager.releaseTournamentRoom(match.roomCode);
       }
       this.tournaments.delete(t.id);
     }
@@ -124,6 +124,7 @@ export class TournamentManager {
     if (t.hostId !== ident.playerId) {
       return { ok: false, error: 'Only the tournament host can start it.' };
     }
+    if (t.status !== 'open') return { ok: false, error: 'Tournament already started.' };
     if (t.participants.length < 2) {
       return { ok: false, error: 'Need at least 2 participants to start.' };
     }
@@ -148,11 +149,11 @@ export class TournamentManager {
       rounds.push(matches);
     }
 
-    // Seed participants into Round 0
-    const shuffled = [...t.participants];
+    // Seed participants into Round 0. Every match gets one player before any gets two: a match
+    // with nobody in it would never finish and the bracket would stall.
     for (let i = 0; i < rounds[0].length; i++) {
-      const pA = shuffled[i * 2];
-      const pB = shuffled[i * 2 + 1];
+      const pA = t.participants[i];
+      const pB = t.participants[rounds[0].length + i];
       const match = rounds[0][i];
       if (pA) match.playerA = { playerId: pA.playerId, nickname: pA.nickname };
       if (pB) match.playerB = { playerId: pB.playerId, nickname: pB.nickname };
@@ -162,6 +163,7 @@ export class TournamentManager {
         match.roomCode = this.roomManager.createRoomForTournamentMatch({
           tournamentId: t.id,
           matchId: match.id,
+          playerIds: [match.playerA.playerId, match.playerB.playerId],
           difficulty: t.difficulty,
         });
       } else if (match.playerA && !match.playerB) {
@@ -289,6 +291,7 @@ export class TournamentManager {
       nextMatch.roomCode = this.roomManager.createRoomForTournamentMatch({
         tournamentId: t.id,
         matchId: nextMatch.id,
+        playerIds: [nextMatch.playerA.playerId, nextMatch.playerB.playerId],
         difficulty: t.difficulty,
       });
     }

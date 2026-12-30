@@ -25,6 +25,8 @@ interface MultiplayerStore {
   connecting: boolean;
   connected: boolean;
   registered: boolean;
+  /** The server and nickname in use, which Settings may have changed since */
+  registeredAs: { serverUrl: string; nickname: string } | null;
   playerId: string | null;
   error: string | null;
   room: RoomState | null;
@@ -71,6 +73,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   connecting: false,
   connected: false,
   registered: false,
+  registeredAs: null,
   playerId: null,
   error: null,
   room: null,
@@ -120,6 +123,8 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
       });
 
       let settled = false;
+      // Whether the server still has this player in a room; it says so before it answers register
+      let inRoom = false;
 
       const register = () => {
         sock.emit(
@@ -127,12 +132,15 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
           { token: playerToken, nickname: cleanNick },
           (res) => {
             if (res.ok && res.playerId) {
+              const lostRoom = Boolean(get().room) && !inRoom;
               set({
                 connecting: false,
                 connected: true,
                 registered: true,
+                registeredAs: { serverUrl, nickname: cleanNick },
                 playerId: res.playerId,
-                error: null,
+                error: lostRoom ? 'The connection dropped and you are no longer in that room.' : null,
+                ...(lostRoom ? { room: null, countdownRemainingMs: null, reactions: [] } : {}),
               });
               sock.emit('tournament:list', (tRes) => {
                 if (tRes.ok) set({ tournaments: tRes.tournaments });
@@ -157,12 +165,14 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
       };
 
       sock.on('connect', () => {
+        inRoom = false;
         set({ connected: true, error: null });
         register();
       });
 
       sock.on('disconnect', () => {
-        set({ connected: false });
+        // The server stops looking for an opponent when the connection drops
+        set({ connected: false, quickMatchQueued: false });
       });
 
       sock.on('connect_error', (err) => {
@@ -179,6 +189,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
 
       sock.on('room:state', (room) => {
         const offset = room.serverTime - Date.now();
+        inRoom = true;
         set({
           room,
           quickMatchQueued: false,

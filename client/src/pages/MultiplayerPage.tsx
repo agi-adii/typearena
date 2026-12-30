@@ -15,6 +15,7 @@ import { useLocalHistoryStore } from '../store/useLocalHistoryStore';
 import { TypingArea } from '../components/typing/TypingArea';
 import { LiveKeyboard } from '../components/keyboard/LiveKeyboard';
 import { ResultCertificateModal } from '../components/typing/ResultCertificateModal';
+import { TOUCH, useMediaQuery } from '../hooks/useMediaQuery';
 import { useSound } from '../hooks/useSound';
 
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
@@ -23,11 +24,16 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: 'hard', label: 'Hard' },
 ];
 const REACTION_EMOJIS: ReactionEmoji[] = ['👏', '🔥', '😂', '😮', '💪', '🎉'];
+const PROGRESS_INTERVAL_MS = 95;
+
+/** Kept outside the page: opening another page and coming back must not save the race twice */
+let lastRecordedRace: string | null = null;
 
 export const MultiplayerPage: React.FC = () => {
   const { nickname, setNickname } = useSettingsStore();
   const addResult = useLocalHistoryStore((s) => s.addResult);
   const { playCountdownTick } = useSound();
+  const isTouch = useMediaQuery(TOUCH);
 
   const {
     connecting,
@@ -76,8 +82,8 @@ export const MultiplayerPage: React.FC = () => {
   const [typed, setTyped] = useState('');
   const keystrokesRef = useRef<KeystrokeEvent[]>([]);
   const raceFinishedSentRef = useRef(false);
-  const lastProgressSentRef = useRef(0);
-  const recordedRaceIdRef = useRef<string | null>(null);
+  const typedRef = useRef('');
+  const progressTimerRef = useRef<number | undefined>(undefined);
 
   // Certificate modal for multiplayer result
   const [certResult, setCertResult] = useState<{
@@ -89,7 +95,12 @@ export const MultiplayerPage: React.FC = () => {
 
   // Auto-connect if nickname already exists
   useEffect(() => {
-    if (nickname.trim().length >= 2 && !connected) {
+    if (nickname.trim().length < 2) return;
+    const { registeredAs } = useMultiplayerStore.getState();
+    const settingsChanged =
+      registeredAs?.nickname !== nickname.trim() ||
+      registeredAs?.serverUrl !== useSettingsStore.getState().serverUrl;
+    if (!connected || (settingsChanged && !room)) {
       connect();
     }
   }, []);
@@ -98,19 +109,42 @@ export const MultiplayerPage: React.FC = () => {
   useEffect(() => {
     if (room?.status === 'lobby' || room?.status === 'countdown') {
       setTyped('');
+      typedRef.current = '';
       keystrokesRef.current = [];
       raceFinishedSentRef.current = false;
     }
   }, [room?.status, room?.code]);
 
+  /** Sends everything typed so far, as the finished race once the text is complete. */
+  const sendTyping = () => {
+    window.clearTimeout(progressTimerRef.current);
+    progressTimerRef.current = undefined;
+    const { room: current, serverTimeOffsetMs: offset } = useMultiplayerStore.getState();
+    if (current?.status !== 'racing' || keystrokesRef.current.length === 0) return;
+    const payload = {
+      typedText: typedRef.current,
+      keystrokes: keystrokesRef.current,
+      elapsedMs: Math.max(1, Date.now() + offset - (current.raceStartedAt ?? Date.now())),
+    };
+    if (raceFinishedSentRef.current) finishRace(payload);
+    else sendProgress(payload);
+  };
+
+  useEffect(() => () => window.clearTimeout(progressTimerRef.current), []);
+
+  // What was typed while the connection was down never arrived, perhaps including the finish
+  useEffect(() => {
+    if (connected) sendTyping();
+  }, [connected]);
+
   // Record finished multiplayer race into local stats once
   useEffect(() => {
     if (room?.status === 'finished' && room.results && playerId) {
       const raceKey = `${room.code}-${room.raceStartedAt}`;
-      if (recordedRaceIdRef.current === raceKey) return;
+      if (lastRecordedRace === raceKey) return;
       const mine = room.results.find((r) => r.playerId === playerId);
       if (mine) {
-        recordedRaceIdRef.current = raceKey;
+        lastRecordedRace = raceKey;
         addResult({
           id: `mp-${Date.now()}`,
           playerId,
@@ -162,6 +196,25 @@ export const MultiplayerPage: React.FC = () => {
     return () => window.clearInterval(id);
   }, [room?.status, room?.countdownEndsAt, serverTimeOffsetMs, playCountdownTick]);
 
+  // In a tournament match, how long the opponent still has before this player may start alone
+  const opponentHere = (room?.players.filter((p) => p.connected).length ?? 0) >= 2;
+  const soloStartAt =
+    room?.status === 'lobby' && !opponentHere ? room.soloStartAt : undefined;
+  const [soloWaitSec, setSoloWaitSec] = useState(0);
+  useEffect(() => {
+    if (!soloStartAt) {
+      setSoloWaitSec(0);
+      return;
+    }
+    const update = () =>
+      setSoloWaitSec(
+        Math.max(0, Math.ceil((soloStartAt - Date.now() - serverTimeOffsetMs) / 1000)),
+      );
+    update();
+    const id = window.setInterval(update, 250);
+    return () => window.clearInterval(id);
+  }, [soloStartAt, serverTimeOffsetMs]);
+
   // Play GO sound when race transitions to racing
   useEffect(() => {
     if (room?.status === 'racing') {
@@ -193,28 +246,15 @@ export const MultiplayerPage: React.FC = () => {
       return;
     }
     keystrokesRef.current.push(ev);
+    typedRef.current = nextTyped;
     setTyped(nextTyped);
 
-    const elapsedMs = Math.max(
-      1,
-      Date.now() + serverTimeOffsetMs - (room.raceStartedAt ?? Date.now()),
-    );
-
-    const now = performance.now();
     if (nextTyped.length >= room.text.length) {
       raceFinishedSentRef.current = true;
-      finishRace({
-        typedText: nextTyped,
-        keystrokes: keystrokesRef.current,
-        elapsedMs,
-      });
-    } else if (now - lastProgressSentRef.current >= 95) {
-      lastProgressSentRef.current = now;
-      sendProgress({
-        typedText: nextTyped,
-        keystrokes: keystrokesRef.current,
-        elapsedMs,
-      });
+      sendTyping();
+    } else if (progressTimerRef.current === undefined) {
+      // Keys pressed meanwhile go along, so the last ones before a pause or the end still count
+      progressTimerRef.current = window.setTimeout(sendTyping, PROGRESS_INTERVAL_MS);
     }
   };
 
@@ -235,6 +275,7 @@ export const MultiplayerPage: React.FC = () => {
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const racing = room?.status === 'racing';
   const locked = !isHost || room?.status !== 'lobby';
 
   return (
@@ -533,7 +574,7 @@ export const MultiplayerPage: React.FC = () => {
                         ? 'You are watching this race'
                         : room.status === 'lobby'
                           ? 'Share this code with the players you want to race'
-                          : `${room.players.length} players`}
+                          : `${room.players.length} ${room.players.length === 1 ? 'player' : 'players'}`}
                       {room.spectators.length > 0 && `, ${room.spectators.length} watching`}
                     </span>
                   )}
@@ -547,7 +588,7 @@ export const MultiplayerPage: React.FC = () => {
             </div>
           )}
 
-          {(room.status === 'lobby' || room.status === 'countdown') && (
+          {(room.status === 'lobby' || (room.status === 'countdown' && !isTouch)) && (
             <div className="lobby">
               <section className="section">
                 <h2 className="section-title">
@@ -583,11 +624,19 @@ export const MultiplayerPage: React.FC = () => {
                       <button
                         className={`btn ${myPlayer?.isReady ? 'btn-primary' : ''}`}
                         onClick={startRace}
+                        disabled={soloWaitSec > 0}
                       >
                         Start race
                       </button>
                     )}
                   </div>
+                )}
+                {isHost && soloStartAt && (
+                  <p className="soft num">
+                    {soloWaitSec > 0
+                      ? `Waiting for your opponent. You can start alone in ${Math.floor(soloWaitSec / 60)}:${String(soloWaitSec % 60).padStart(2, '0')}`
+                      : 'Your opponent has not joined. You can start alone'}
+                  </p>
                 )}
               </section>
 
@@ -700,7 +749,7 @@ export const MultiplayerPage: React.FC = () => {
             </div>
           )}
 
-          {room.status === 'racing' && (
+          {racing && (
             <>
               <div>
                 {[...room.players]
@@ -728,22 +777,25 @@ export const MultiplayerPage: React.FC = () => {
                   })}
               </div>
 
-              {isSpectator ? (
-                <p className="passage">{room.text}</p>
-              ) : (
-                <div className="stack">
-                  <TypingArea
-                    text={room.text}
-                    typed={typed}
-                    isCodeMode={room.settings.mode === 'code'}
-                    active={room.status === 'racing'}
-                    disabled={Boolean(myPlayer?.finished)}
-                    onTypeChange={handleRaceTypeChange}
-                  />
-                  <LiveKeyboard expected={room.text[typed.length]} />
-                </div>
-              )}
+              {isSpectator && <p className="passage">{room.text}</p>}
             </>
+          )}
+
+          {/* On a phone it is there from the countdown on: only a tap can open the keyboard, which
+              then stays open for the start */}
+          {!isSpectator && (racing || (isTouch && room.status === 'countdown')) && (
+            <div className="stack">
+              <TypingArea
+                text={racing ? room.text : 'Get ready, the text to type appears here'}
+                typed={typed}
+                isCodeMode={racing && room.settings.mode === 'code'}
+                active={racing}
+                waiting={!racing}
+                disabled={racing && Boolean(myPlayer?.finished)}
+                onTypeChange={handleRaceTypeChange}
+              />
+              {racing && <LiveKeyboard expected={room.text[typed.length]} />}
+            </div>
           )}
 
           {room.status === 'finished' && room.results && (

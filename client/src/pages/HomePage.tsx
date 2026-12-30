@@ -47,6 +47,20 @@ const CODE_LANGUAGES: { id: CodeLanguage; label: string }[] = [
 ];
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
+/** Swaps characters that pasted text often has but a keyboard cannot type. */
+function toTypeable(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\t\u00a0\u202f]/g, ' ')
+    .replace(/[\u200b\u00ad\ufeff]/g, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/ +$/gm, '')
+    .trim();
+}
+
 function getTodayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -161,7 +175,7 @@ export const HomePage: React.FC = () => {
         setText(daily.text);
         setTextMeta(daily.title);
       } else {
-        const clean = nextCustom.trim().replace(/\r\n/g, '\n');
+        const clean = toTypeable(nextCustom);
         setText(clean.length > 0 ? clean : 'Write or paste some text above to begin.');
         setTextMeta('');
       }

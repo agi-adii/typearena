@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   DailyChallengeInfo,
   LeaderboardEntry,
@@ -33,7 +33,11 @@ export const LeaderboardPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the newest request may fill the page: an older one can answer later, for another filter
+  const requestRef = useRef(0);
+
   const loadData = async () => {
+    const request = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -42,19 +46,22 @@ export const LeaderboardPage: React.FC = () => {
           mode: modeFilter === 'all' ? undefined : modeFilter,
           period,
         });
+        if (request !== requestRef.current) return;
         setEntries(res.entries);
         setMyPlayerId(res.myPlayerId);
       } else {
         const info = await api.getDailyChallenge();
+        if (request !== requestRef.current) return;
         setDaily(info);
         setMyPlayerId(info.myPlayerId);
       }
     } catch (err) {
+      if (request !== requestRef.current) return;
       setError(
         `The leaderboard could not be loaded. Check the race server in Settings. (${(err as Error).message})`,
       );
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   };
 

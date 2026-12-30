@@ -50,6 +50,9 @@ interface InternalRoom {
   raceTimeoutTimer?: ReturnType<typeof setTimeout>;
   tournamentId?: string;
   matchId?: string;
+  /** In a tournament match, the only players who may race; anyone else can watch */
+  matchPlayerIds?: string[];
+  soloStartAt?: number;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = {
@@ -64,6 +67,8 @@ const DEFAULT_SETTINGS: RoomSettings = {
 
 const RECONNECT_GRACE_MS = 30_000;
 const COUNTDOWN_MS = 3_000;
+/** How long a tournament opponent has to join once the match is ready */
+const OPPONENT_WAIT_MS = 2 * 60_000;
 const REACTION_COOLDOWN_MS = 450;
 
 export class RoomManager {
@@ -80,6 +85,7 @@ export class RoomManager {
   constructor(
     private io: TypedIO,
     private db: TypeArenaDatabase,
+    private opponentWaitMs = OPPONENT_WAIT_MS,
   ) {}
 
   setTournamentHook(
@@ -147,6 +153,7 @@ export class RoomManager {
   createRoomForTournamentMatch(params: {
     tournamentId: string;
     matchId: string;
+    playerIds: string[];
     difficulty: Difficulty;
   }): string {
     const code = this.allocateUniqueCode();
@@ -157,7 +164,7 @@ export class RoomManager {
       settings: {
         ...DEFAULT_SETTINGS,
         mode: 'words',
-        wordCount: 30 as RoomSettings['wordCount'],
+        wordCount: 25,
         difficulty: params.difficulty,
         maxPlayers: 2,
         isPrivate: true,
@@ -167,15 +174,22 @@ export class RoomManager {
       text: '',
       tournamentId: params.tournamentId,
       matchId: params.matchId,
+      matchPlayerIds: params.playerIds,
+      soloStartAt: Date.now() + this.opponentWaitMs,
     };
     this.rooms.set(code, room);
     return code;
   }
 
-  /** Removes a tournament room nobody is in. */
-  discardEmptyRoom(code: string) {
+  /** Turns the room of an expired tournament into an ordinary one, removed as soon as it is empty. */
+  releaseTournamentRoom(code: string) {
     const room = this.rooms.get(code);
-    if (room && room.players.size === 0 && room.spectators.size === 0) {
+    if (!room) return;
+    room.tournamentId = undefined;
+    room.matchId = undefined;
+    room.matchPlayerIds = undefined;
+    room.soloStartAt = undefined;
+    if (room.players.size === 0 && room.spectators.size === 0) {
       this.clearRoomTimers(room);
       this.rooms.delete(code);
     }
@@ -188,6 +202,7 @@ export class RoomManager {
     const ident = this.socketToPlayer.get(socket.id);
     if (!ident) return { ok: false, error: 'Register a nickname first.' };
 
+    this.cancelQuickMatch(socket);
     this.leaveCurrentRoom(socket);
 
     const code = this.allocateUniqueCode();
@@ -245,15 +260,34 @@ export class RoomManager {
       return { ok: true, room: this.serializeRoom(room) };
     }
 
-    this.leaveCurrentRoom(socket);
-
-    if (asSpectator || room.status === 'racing' || room.status === 'countdown') {
-      if (!asSpectator && room.status !== 'lobby') {
+    // Every refusal comes before leaving the current room, so a failed join changes nothing
+    if (!asSpectator) {
+      if (room.matchPlayerIds && !room.matchPlayerIds.includes(ident.playerId)) {
+        return {
+          ok: false,
+          error: 'Only the two opponents can race in a tournament match. You can still watch.',
+        };
+      }
+      if (room.status === 'racing' || room.status === 'countdown') {
         return {
           ok: false,
           error: 'Race already in progress. Join as a spectator to watch live!',
         };
       }
+      if (room.players.size >= room.settings.maxPlayers) {
+        return {
+          ok: false,
+          error: `Room is full (${room.settings.maxPlayers}/${room.settings.maxPlayers}). You can still join as a spectator.`,
+        };
+      }
+    }
+
+    this.cancelQuickMatch(socket);
+    this.leaveCurrentRoom(socket);
+    // Leaving removes an empty room, which may be this one if its only spectator is joining the race
+    this.rooms.set(room.code, room);
+
+    if (asSpectator) {
       room.spectators.set(ident.playerId, {
         playerId: ident.playerId,
         nickname: ident.nickname,
@@ -263,13 +297,6 @@ export class RoomManager {
       socket.join(room.code);
       this.broadcastRoomState(room);
       return { ok: true, room: this.serializeRoom(room) };
-    }
-
-    if (room.players.size >= room.settings.maxPlayers) {
-      return {
-        ok: false,
-        error: `Room is full (${room.settings.maxPlayers}/${room.settings.maxPlayers}). You can still join as a spectator.`,
-      };
     }
 
     const becomeHost = room.hostId === '' || room.players.size === 0;
@@ -409,6 +436,10 @@ export class RoomManager {
     if (room.players.size < 1) {
       return { ok: false, error: 'At least 1 player is required.' };
     }
+    const present = Array.from(room.players.values()).filter((p) => p.connected).length;
+    if (room.soloStartAt && present < 2 && Date.now() < room.soloStartAt) {
+      return { ok: false, error: 'Your opponent still has time to join this match.' };
+    }
 
     this.beginCountdown(room);
     return { ok: true };
@@ -422,6 +453,12 @@ export class RoomManager {
       return { ok: false, error: 'Race has not finished yet.' };
     }
 
+    this.resetToLobby(room);
+    this.broadcastRoomState(room);
+    return { ok: true };
+  }
+
+  private resetToLobby(room: InternalRoom) {
     this.clearRoomTimers(room);
     room.status = 'lobby';
     room.text = '';
@@ -445,9 +482,6 @@ export class RoomManager {
       p.typedText = '';
       p.keystrokes = [];
     }
-
-    this.broadcastRoomState(room);
-    return { ok: true };
   }
 
   handleProgress(
@@ -635,10 +669,16 @@ export class RoomManager {
   }
 
   private handleRoomOccupancyAfterRemoval(room: InternalRoom, removedPlayerId: string) {
-    if (room.players.size === 0 && room.spectators.size === 0) {
-      this.clearRoomTimers(room);
-      this.rooms.delete(room.code);
-      return;
+    if (room.players.size === 0) {
+      // The bracket still points to this room, so its players must be able to come back
+      const matchPending = Boolean(room.tournamentId) && !room.results?.length;
+      if (room.spectators.size === 0 && !matchPending) {
+        this.clearRoomTimers(room);
+        this.rooms.delete(room.code);
+        return;
+      }
+      // Nobody is left to finish a race that was starting or running
+      if (room.status !== 'finished') this.resetToLobby(room);
     }
 
     // Reassign host if host left
@@ -977,6 +1017,7 @@ export class RoomManager {
       raceDurationMs: room.raceDurationMs,
       serverTime: Date.now(),
       results: room.results,
+      soloStartAt: room.soloStartAt,
       tournamentId: room.tournamentId,
       matchId: room.matchId,
     };

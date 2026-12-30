@@ -2,14 +2,28 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GhostPoint, KeystrokeEvent } from '@typearena/shared';
 import { ArrowBigUpDash } from 'lucide-react';
 import { useCapsLock } from '../../hooks/useCapsLock';
+import { NARROW, TOUCH, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSound } from '../../hooks/useSound';
 import { useSettingsStore } from '../../store/useSettingsStore';
+
+/** Always in the hidden field, so a phone keyboard has something to delete on Backspace */
+const FIELD_START = '\n';
+
+/** Phone keyboards like to swap in curly quotes, long dashes and special spaces. */
+function plainChar(ch: string): string {
+  if (ch === '\u2018' || ch === '\u2019') return "'";
+  if (ch === '\u201c' || ch === '\u201d') return '"';
+  if (ch === '\u2013' || ch === '\u2014') return '-';
+  return ch === '\u00a0' ? ' ' : ch;
+}
 
 export interface TypingAreaProps {
   text: string;
   typed: string;
   isCodeMode?: boolean;
   disabled?: boolean;
+  /** Can be tapped to open a phone's keyboard, but ignores what is typed until the race starts */
+  waiting?: boolean;
   active: boolean;
   /** Optional ghost timeline for Personal Best racing */
   ghostPoints?: GhostPoint[] | null;
@@ -24,6 +38,7 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
   typed,
   isCodeMode = false,
   disabled = false,
+  waiting = false,
   active,
   ghostPoints,
   elapsedMs = 0,
@@ -33,22 +48,33 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
 }) => {
   const fontSize = useSettingsStore((s) => s.fontSize);
   const showGhostCaret = useSettingsStore((s) => s.showGhostCaret);
-  const textSize = isCodeMode ? Math.max(16, fontSize - 8) : fontSize;
+  const isTouch = useMediaQuery(TOUCH);
+  const isNarrow = useMediaQuery(NARROW);
+  const proseSize = isNarrow ? Math.min(22, fontSize) : fontSize;
+  const textSize = isCodeMode ? Math.max(isNarrow ? 14 : 16, proseSize - 8) : proseSize;
   const linePx = Math.round(textSize * 1.75);
   const { playKeypress } = useSound();
   const capsLock = useCapsLock();
 
+  const boxRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  /** What the hidden field held after the last change */
+  const fieldRef = useRef(FIELD_START);
   const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const startTimeRef = useRef<number | null>(null);
 
   const [focused, setFocused] = useState(false);
-  const [pasteWarning, setPasteWarning] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
   const [caretPos, setCaretPos] = useState({ x: 0, y: 0, h: 32 });
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number; h: number } | null>(null);
   const [scrollOffset, setScrollOffset] = useState(0);
+
+  const resetField = () => {
+    fieldRef.current = FIELD_START;
+    if (inputRef.current) inputRef.current.value = FIELD_START;
+  };
 
   // Reset startTime when typed clears
   useEffect(() => {
@@ -58,12 +84,23 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
     }
   }, [typed, text]);
 
-  // Auto-focus when enabled
+  // Auto-focus when enabled, except on phones: those only open their keyboard for a tap, and
+  // would ignore a tap on a field that is already in focus
   useEffect(() => {
-    if (!disabled) {
+    resetField();
+    if (!disabled && !isTouch) {
       inputRef.current?.focus();
     }
-  }, [disabled, text]);
+  }, [disabled, text, isTouch]);
+
+  // Keep the text in sight when a phone's keyboard opens over the page
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isTouch || !focused || !viewport) return;
+    const show = () => boxRef.current?.scrollIntoView({ block: 'start' });
+    viewport.addEventListener('resize', show);
+    return () => viewport.removeEventListener('resize', show);
+  }, [isTouch, focused]);
 
   // Compute smooth caret coordinates
   useLayoutEffect(() => {
@@ -95,6 +132,10 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
       } else if (y < vp.scrollTop) {
         vp.scrollTop = Math.max(0, y - 20);
       }
+      // Long lines of code do not fit on a phone
+      if (x < vp.scrollLeft || x - vp.scrollLeft > vp.clientWidth - 40) {
+        vp.scrollLeft = Math.max(0, x - vp.clientWidth / 2);
+      }
     }
   }, [typed.length, text, linePx, isCodeMode]);
 
@@ -124,14 +165,102 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
     }
   }, [showGhostCaret, ghostPoints, elapsedMs, active, text.length]);
 
-  const triggerPasteBlock = () => {
-    setPasteWarning(true);
+  const triggerPasteBlock = (message = 'Pasting is turned off, type it out') => {
+    setWarning(message);
     onPasteBlocked?.();
-    window.setTimeout(() => setPasteWarning(false), 2400);
+    window.setTimeout(() => setWarning(null), 2400);
+  };
+
+  /** Types one character after `cur` and returns the new typed text. */
+  const typeChar = (cur: string, ch: string): string => {
+    if (cur.length >= text.length) return cur;
+    const expected = text[cur.length];
+    // Outside code, Enter only counts where a player's own text has a line break
+    if (ch === '\n' && !isCodeMode && expected !== '\n') return cur;
+
+    const now = performance.now();
+    if (startTimeRef.current === null) {
+      startTimeRef.current = now;
+      onStart?.();
+    }
+    const t = Math.max(0, Math.round(now - startTimeRef.current));
+    const correct = ch === expected;
+    playKeypress(!correct);
+    let next = cur + ch;
+    onTypeChange(next, { t, expected, typed: ch, index: cur.length, correct });
+
+    // Auto-indent after a correct line break
+    if (ch === '\n' && correct) {
+      while (next.length < text.length && text[next.length] === ' ') {
+        const index = next.length;
+        next += ' ';
+        onTypeChange(next, { t: t + 15, expected: ' ', typed: ' ', index, correct: true });
+      }
+    }
+    return next;
+  };
+
+  const eraseChar = (cur: string): string => {
+    if (cur.length === 0) return cur;
+    const t =
+      startTimeRef.current !== null ? Math.round(performance.now() - startTimeRef.current) : 0;
+    const next = cur.slice(0, -1);
+    playKeypress(false);
+    onTypeChange(next, {
+      t,
+      expected: '',
+      typed: 'Backspace',
+      index: next.length,
+      correct: false,
+    });
+    return next;
+  };
+
+  /**
+   * Android keyboards do not say which key was pressed, they only change the field. What was typed
+   * is worked out by comparing the field with how it was before.
+   */
+  const handleInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
+    if (disabled || waiting) {
+      resetField();
+      return;
+    }
+    const field = e.currentTarget;
+    const before = fieldRef.current;
+    const after = field.value;
+    let same = 0;
+    while (same < before.length && same < after.length && before[same] === after[same]) same++;
+    const removed = before.length - same;
+    let added = after.slice(same);
+
+    if (removed === 0 && added.length > 2) {
+      // Many letters at once are a swipe, a suggestion or a paste
+      field.value = before;
+      triggerPasteBlock('Type each letter: swiping and suggestions are off');
+      return;
+    }
+
+    let cur = typed;
+    if (removed > 0 && added.length > 1) {
+      // Autocorrect rewrote the word: keep what the player typed, and the space that set it off
+      added = /\s$/.test(added) ? added.slice(-1) : '';
+    } else {
+      for (let i = 0; i < removed; i++) cur = eraseChar(cur);
+    }
+    for (const ch of added) cur = typeChar(cur, plainChar(ch));
+
+    fieldRef.current = after;
+    const composing = (e.nativeEvent as InputEvent).isComposing;
+    const longEnough = !composing && after.length > 60 && /\s$/.test(after);
+    if (!after.startsWith(FIELD_START) || longEnough) resetField();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent | KeyboardEvent) => {
     if (disabled) return;
+
+    // Still being composed by the keyboard, handleInput gets the outcome
+    const native = 'nativeEvent' in e ? e.nativeEvent : e;
+    if (native.isComposing || native.keyCode === 229) return;
 
     // Block Ctrl/Cmd+V paste
     if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'v' || e.key.toLowerCase() === 'x')) {
@@ -139,6 +268,8 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
       triggerPasteBlock();
       return;
     }
+
+    if (waiting) return;
 
     if (e.key === 'Tab') {
       if (isCodeMode) {
@@ -148,115 +279,27 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
         const spaceMatch = remaining.match(/^ +/);
         const insertStr = spaceMatch ? spaceMatch[0].slice(0, 4) : '  ';
         let cur = typed;
-        for (const ch of insertStr) {
-          if (cur.length >= text.length) break;
-          const now = performance.now();
-          if (startTimeRef.current === null) {
-            startTimeRef.current = now;
-            onStart?.();
-          }
-          const t = Math.max(0, Math.round(now - startTimeRef.current));
-          const expected = text[cur.length] ?? '';
-          const correct = ch === expected;
-          playKeypress(!correct);
-          const next = cur + ch;
-          onTypeChange(next, {
-            t,
-            expected,
-            typed: ch,
-            index: cur.length,
-            correct,
-          });
-          cur = next;
-        }
+        for (const ch of insertStr) cur = typeChar(cur, ch);
       }
       return;
     }
 
     if (e.key === 'Backspace') {
       e.preventDefault();
-      if (typed.length === 0) return;
-      const now = performance.now();
-      const t = startTimeRef.current !== null ? Math.round(now - startTimeRef.current) : 0;
-      const next = typed.slice(0, -1);
-      playKeypress(false);
-      onTypeChange(next, {
-        t,
-        expected: '',
-        typed: 'Backspace',
-        index: next.length,
-        correct: false,
-      });
+      eraseChar(typed);
       return;
     }
 
     if (e.key === 'Enter') {
-      if (!isCodeMode) {
-        e.preventDefault();
-        return;
-      }
       e.preventDefault();
-      if (typed.length >= text.length) return;
-      const now = performance.now();
-      if (startTimeRef.current === null) {
-        startTimeRef.current = now;
-        onStart?.();
-      }
-      const t = Math.max(0, Math.round(now - startTimeRef.current));
-      const expected = text[typed.length] ?? '';
-      const correct = '\n' === expected;
-      playKeypress(!correct);
-
-      let next = typed + '\n';
-      onTypeChange(next, {
-        t,
-        expected,
-        typed: '\n',
-        index: typed.length,
-        correct,
-      });
-
-      // Auto-indent in code mode when user hits Enter correctly on a newline
-      if (correct) {
-        let cursor = next.length;
-        while (cursor < text.length && text[cursor] === ' ') {
-          const indentT = Math.max(t + (cursor - next.length + 1) * 15, t + 12);
-          const curStr = next + ' ';
-          onTypeChange(curStr, {
-            t: indentT,
-            expected: ' ',
-            typed: ' ',
-            index: cursor,
-            correct: true,
-          });
-          next = curStr;
-          cursor++;
-        }
-      }
+      typeChar(typed, '\n');
       return;
     }
 
     // Printable single character
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      if (typed.length >= text.length) return;
-      const now = performance.now();
-      if (startTimeRef.current === null) {
-        startTimeRef.current = now;
-        onStart?.();
-      }
-      const t = Math.max(0, Math.round(now - startTimeRef.current));
-      const expected = text[typed.length] ?? '';
-      const correct = e.key === expected;
-      playKeypress(!correct);
-      const next = typed + e.key;
-      onTypeChange(next, {
-        t,
-        expected,
-        typed: e.key,
-        index: typed.length,
-        correct,
-      });
+      typeChar(typed, isTouch ? plainChar(e.key) : e.key);
     }
   };
 
@@ -277,6 +320,7 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
 
   return (
     <div
+      ref={boxRef}
       className="typing-box"
       onClick={() => !disabled && inputRef.current?.focus()}
       onContextMenu={(e) => {
@@ -291,10 +335,19 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
       {/* Hidden accessible input for keyboard capture */}
       <textarea
         ref={inputRef}
+        className="typing-field"
         aria-label="Typing input"
-        value=""
-        onChange={() => {}}
+        defaultValue={FIELD_START}
+        onInput={handleInput}
         onKeyDown={handleKeyDown}
+        onSelect={(e) => {
+          // A tap must not move the cursor away from the end, where the next letter goes
+          const field = e.currentTarget;
+          const end = field.value.length;
+          if (field.selectionStart !== end || field.selectionEnd !== end) {
+            field.setSelectionRange(end, end);
+          }
+        }}
         onPaste={(e) => {
           e.preventDefault();
           triggerPasteBlock();
@@ -306,18 +359,11 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        style={{
-          position: 'absolute',
-          opacity: 0,
-          pointerEvents: 'none',
-          width: 1,
-          height: 1,
-        }}
       />
 
-      {pasteWarning && (
+      {warning && (
         <div className="typing-warning" role="alert">
-          Pasting is turned off, type it out
+          {warning}
         </div>
       )}
 
@@ -330,7 +376,17 @@ export const TypingArea: React.FC<TypingAreaProps> = ({
         )}
       </div>
 
-      {!focused && !disabled && <div className="typing-note"><span>Click here or press any key to type</span></div>}
+      {!focused && !disabled && (
+        <div className="typing-note">
+          <span>
+            {waiting
+              ? 'Tap here to open your keyboard'
+              : isTouch
+                ? 'Tap here to type'
+                : 'Click here or press any key to type'}
+          </span>
+        </div>
+      )}
 
       <div
         ref={containerRef}

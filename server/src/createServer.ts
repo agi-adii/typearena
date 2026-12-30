@@ -59,6 +59,8 @@ export function createTypeArenaServer(options?: {
   publicUrl?: string;
   /** Header in which the host's proxy puts the visitor's address; leave unset without a proxy. */
   clientIpHeader?: string;
+  /** How long a tournament opponent has to join before the other may start alone; 2 minutes if unset */
+  opponentWaitMs?: number;
 }): TypeArenaServerInstance {
   const dbPath = options?.dbPath ?? 'data/typearena.db';
   const configuredPort = options?.port ?? 4000;
@@ -84,7 +86,7 @@ export function createTypeArenaServer(options?: {
   });
 
   const db = new TypeArenaDatabase(dbPath);
-  const roomManager = new RoomManager(io, db);
+  const roomManager = new RoomManager(io, db, options?.opponentWaitMs);
   const tournamentManager = new TournamentManager(io, roomManager);
 
   app.use(
