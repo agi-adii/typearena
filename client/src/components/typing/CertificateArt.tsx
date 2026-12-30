@@ -26,9 +26,9 @@ const STYLE = `
 `;
 const FONT = "'TA Certificate','Segoe UI','Noto Sans',sans-serif";
 
-const INK = '#0d0c14';
-const SOFT = '#3b3650';
-const PURPLE = '#4a12b8';
+const INK = '#0c1211';
+const SOFT = '#2f4644';
+const ACCENT = '#0b5f59';
 
 const CARD_WIDTH = 340;
 const CARD_GAP = 32;
@@ -99,24 +99,24 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
     >
       <style>{STYLE}</style>
       <defs>
-        <linearGradient id="ta-purple" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7a3ff2" />
-          <stop offset="1" stopColor="#4a12b8" />
+        <linearGradient id="ta-accent" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#14a396" />
+          <stop offset="1" stopColor="#0b5f59" />
         </linearGradient>
         <linearGradient id="ta-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5a1fd0" />
-          <stop offset="1" stopColor="#23135c" />
+          <stop offset="0" stopColor="#0f766e" />
+          <stop offset="1" stopColor="#0a3b38" />
         </linearGradient>
         <linearGradient id="ta-wave" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#dcdae6" stopOpacity="0.15" />
-          <stop offset="0.6" stopColor="#dcd9ea" stopOpacity="0.6" />
-          <stop offset="1" stopColor="#d9ccff" stopOpacity="0.55" />
+          <stop offset="0" stopColor="#d8e4e2" stopOpacity="0.15" />
+          <stop offset="0.6" stopColor="#d5e5e2" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#b8ece4" stopOpacity="0.55" />
         </linearGradient>
         <linearGradient id="ta-frame" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7a3ff2" />
-          <stop offset="0.16" stopColor="#1b1530" />
-          <stop offset="0.84" stopColor="#1b1530" />
-          <stop offset="1" stopColor="#7a3ff2" />
+          <stop offset="0" stopColor="#14a396" />
+          <stop offset="0.16" stopColor="#102624" />
+          <stop offset="0.84" stopColor="#102624" />
+          <stop offset="1" stopColor="#14a396" />
         </linearGradient>
         <linearGradient id="ta-rule-left">
           <stop offset="0" stopColor={INK} stopOpacity="0" />
@@ -139,13 +139,13 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
 
       {/* Corners */}
       <g>
-        <path d="M0 0H285L0 252Z" fill="#0b0a12" />
-        <path d="M205 0H285L0 252V180Z" fill="#2b2838" />
-        <path d="M180 0H240L95 128H35Z" fill="url(#ta-purple)" opacity="0.55" />
-        <path d="M95 134H143L0 262V219Z" fill="url(#ta-purple)" />
+        <path d="M0 0H285L0 252Z" fill="#0a100f" />
+        <path d="M205 0H285L0 252V180Z" fill="#233432" />
+        <path d="M180 0H240L95 128H35Z" fill="url(#ta-accent)" opacity="0.55" />
+        <path d="M95 134H143L0 262V219Z" fill="url(#ta-accent)" />
         <path d="M262 0H266L0 236V232Z" fill="#ffffff" opacity="0.85" />
-        <path d="M1536 826V1024H1277Z" fill="#0b0a12" />
-        <path d="M1536 876V936L1420 1024H1342Z" fill="url(#ta-purple)" />
+        <path d="M1536 826V1024H1277Z" fill="#0a100f" />
+        <path d="M1536 876V936L1420 1024H1342Z" fill="url(#ta-accent)" />
         <path d="M1536 868V873L1338 1024H1332Z" fill="#ffffff" opacity="0.85" />
       </g>
       <rect x="25" y="23" width="1489" height="973" rx="22" fill="none" stroke="url(#ta-frame)" strokeWidth="2" />
@@ -154,7 +154,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
       <Monogram transform="translate(232 84)" fill="url(#ta-mark)" />
       <path d="M369 78V147" stroke={INK} strokeWidth="2" />
       <text x="393" y="127" fontSize="46" fontWeight="700" letterSpacing="-0.5">
-        Type<tspan fill={PURPLE}>Arena</tspan>
+        Type<tspan fill={ACCENT}>Arena</tspan>
       </text>
       <text x="1438" y="122" fontSize="24" textAnchor="end" fill={SOFT} wordSpacing="8">
         Type • Test • Achieve
@@ -180,14 +180,14 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
         fontSize={nameSize(name)}
         fontWeight="700"
         textAnchor="middle"
-        fill={name ? INK : '#a9a6b5'}
+        fill={name ? INK : '#a3b0ae'}
       >
         {name || 'Your Name'}
       </text>
-      <rect x="285" y="484" width="966" height="3" fill={PURPLE} />
+      <rect x="285" y="484" width="966" height="3" fill={ACCENT} />
       <text x="768" y="537" fontSize="26" textAnchor="middle">
         has successfully completed a typing test on{' '}
-        <tspan fontWeight="700" fill={PURPLE}>
+        <tspan fontWeight="700" fill={ACCENT}>
           TypeArena
         </tspan>{' '}
         and achieved the following results:
@@ -196,8 +196,8 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
       {/* Results */}
       {cards.map(({ Icon, value, label }, i) => (
         <g key={label} transform={`translate(${cardsLeft + i * (CARD_WIDTH + CARD_GAP)} 568)`} textAnchor="middle">
-          <rect width={CARD_WIDTH} height="152" rx="24" fill="#f7f6fc" stroke="#bdb9cc" strokeWidth="1.5" />
-          <Icon x={CARD_WIDTH / 2 - 26} y={12} width={52} height={52} color={PURPLE} strokeWidth={1.75} />
+          <rect width={CARD_WIDTH} height="152" rx="24" fill="#f4faf9" stroke="#b7c7c5" strokeWidth="1.5" />
+          <Icon x={CARD_WIDTH / 2 - 26} y={12} width={52} height={52} color={ACCENT} strokeWidth={1.75} />
           <text x={CARD_WIDTH / 2} y="102" fontSize="39" fontWeight="700">
             {value}
           </text>
@@ -216,7 +216,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
       {/* Certificate ID */}
       <text x="69" y="880" fontSize="22">
         Certificate ID:{' '}
-        <tspan fontWeight="700" fill={code ? PURPLE : SOFT}>
+        <tspan fontWeight="700" fill={code ? ACCENT : SOFT}>
           {code ?? 'Not registered'}
         </tspan>
       </text>
@@ -227,9 +227,9 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
       {/* Seal */}
       <rect x="543" y="876" width="142" height="2" fill={INK} opacity="0.7" />
       <rect x="851" y="876" width="142" height="2" fill={INK} opacity="0.7" />
-      <path d="M738 905L710 944L736 942L750 959L772 915Z" fill="url(#ta-purple)" />
-      <path d="M798 905L826 944L800 942L786 959L764 915Z" fill="url(#ta-purple)" />
-      <g fill="#0f0d1a">
+      <path d="M738 905L710 944L736 942L750 959L772 915Z" fill="url(#ta-accent)" />
+      <path d="M798 905L826 944L800 942L786 959L764 915Z" fill="url(#ta-accent)" />
+      <g fill="#0c1514">
         {Array.from({ length: 18 }, (_, i) => {
           const angle = (i * Math.PI) / 9;
           return (
@@ -238,7 +238,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
         })}
         <circle cx="768" cy="876" r="50" />
       </g>
-      <circle cx="768" cy="876" r="44" fill="none" stroke="#8a55f7" strokeWidth="3" />
+      <circle cx="768" cy="876" r="44" fill="none" stroke="#2dd4bf" strokeWidth="3" />
       <Monogram transform="translate(741 862) scale(0.5)" fill="#ffffff" />
 
       {/* Signature */}
@@ -251,7 +251,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M1044 905H1252" stroke="#8f8a9e" strokeWidth="1.5" />
+      <path d="M1044 905H1252" stroke="#849491" strokeWidth="1.5" />
       <text x="1149" y="934" fontSize="18" fontWeight="500" textAnchor="middle" letterSpacing="1.5">
         TypeArena Team
       </text>
@@ -259,7 +259,7 @@ export const CertificateArt: React.FC<CertificateArtProps> = ({
       {/* QR code */}
       {qr && (
         <g>
-          <rect x="1282" y="750" width="200" height="222" rx="14" fill="#ffffff" stroke="#d5d1e2" strokeWidth="1.5" />
+          <rect x="1282" y="750" width="200" height="222" rx="14" fill="#ffffff" stroke="#cfdcda" strokeWidth="1.5" />
           <path
             transform={`translate(${1382 - QR_SIZE / 2} 768) scale(${QR_SIZE / qr.count})`}
             d={qr.d}
